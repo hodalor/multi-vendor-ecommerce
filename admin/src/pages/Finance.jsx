@@ -89,7 +89,7 @@ export default function Finance() {
                     <YAxis tickFormatter={formatCompact} tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={70} />
                     <Tooltip formatter={(v) => formatPrice(v)} contentStyle={{ borderRadius: 12, border: '1px solid #e6eaf1' }} />
                     <Legend iconType="circle" />
-                    <Bar dataKey="revenue" name="Revenue" fill="#1f6feb" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="revenue" name="Revenue" fill="#e11d48" radius={[6, 6, 0, 0]} />
                     <Bar dataKey="expenses" name="Expenses" fill="#0a0b0f" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
