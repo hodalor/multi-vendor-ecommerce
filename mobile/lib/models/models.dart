@@ -323,7 +323,7 @@ class StoreSettings {
     final carousel = Map<String, dynamic>.from(content['heroCarousel'] ?? {});
     final catalog = Map<String, dynamic>.from(store['catalog'] ?? {});
     return StoreSettings(
-      siteName: branding['siteName'] ?? 'EBK',
+      siteName: branding['siteName'] ?? 'NOVABUY',
       tagline: branding['tagline'] ?? 'Genuine tech, delivered',
       logoUrl: branding['logoUrl'],
       deliveryFee: _num(store['deliveryFee'] ?? 30),

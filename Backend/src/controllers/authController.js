@@ -6,7 +6,7 @@ import { effectivePermissions, permissionCatalog } from '../constants/permission
 export async function register(req, res) {
   const { name, email, password, phone } = req.body;
   if (!name || !email || !password) throw ApiError.badRequest('Name, email and password are required');
-  if (password.length < 6) throw ApiError.badRequest('Password must be at least 6 characters');
+  if (password.length < 4) throw ApiError.badRequest('Password must be at least 4 characters');
 
   const exists = await User.findOne({ email: email.toLowerCase() });
   if (exists) throw new ApiError(409, 'An account with this email already exists');
@@ -69,7 +69,7 @@ export async function updateMe(req, res) {
 
 export async function changePassword(req, res) {
   const { currentPassword, newPassword } = req.body;
-  if (!newPassword || newPassword.length < 6) throw ApiError.badRequest('New password must be at least 6 characters');
+  if (!newPassword || newPassword.length < 4) throw ApiError.badRequest('New password must be at least 4 characters');
   const user = await User.findById(req.user._id).select('+password');
   if (!(await user.comparePassword(currentPassword || ''))) throw ApiError.badRequest('Current password is incorrect');
   user.password = newPassword;

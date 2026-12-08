@@ -64,7 +64,7 @@ export async function getStaff(req, res) {
 export async function createStaff(req, res) {
   const { name, email, password, phone, staffRole = 'custom', permissions } = req.body;
   if (!name || !email || !password) throw ApiError.badRequest('Name, email and password are required');
-  if (password.length < 6) throw ApiError.badRequest('Password must be at least 6 characters');
+  if (password.length < 4) throw ApiError.badRequest('Password must be at least 4 characters');
   if (!STAFF_ROLE_IDS.includes(staffRole)) throw ApiError.badRequest('Invalid staff role');
 
   const exists = await User.findOne({ email: String(email).toLowerCase() });
@@ -131,7 +131,7 @@ export async function updateStaff(req, res) {
   }
 
   if (password) {
-    if (password.length < 6) throw ApiError.badRequest('Password must be at least 6 characters');
+    if (password.length < 4) throw ApiError.badRequest('Password must be at least 4 characters');
     user.password = password;
   }
 

@@ -2,7 +2,8 @@ import mongoose from 'mongoose';
 
 const reviewSchema = new mongoose.Schema(
   {
-    product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true, index: true },
+    kind: { type: String, enum: ['product', 'vendor'], default: 'product', index: true },
+    product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', index: true },
     vendor: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', index: true },
     order: { type: mongoose.Schema.Types.ObjectId, ref: 'Order' },
     customer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -14,6 +15,15 @@ const reviewSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-reviewSchema.index({ product: 1, customer: 1 }, { unique: true });
+// One product review per customer
+reviewSchema.index(
+  { product: 1, customer: 1 },
+  { unique: true, partialFilterExpression: { kind: 'product', product: { $type: 'objectId' } } }
+);
+// One vendor-shop review per customer
+reviewSchema.index(
+  { vendor: 1, customer: 1, kind: 1 },
+  { unique: true, partialFilterExpression: { kind: 'vendor' } }
+);
 
 export default mongoose.model('Review', reviewSchema);

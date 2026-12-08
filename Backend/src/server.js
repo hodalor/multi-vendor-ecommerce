@@ -8,7 +8,7 @@ import { expireBoosts } from './controllers/boostController.js';
 async function start() {
   try {
     await connectDB();
-    app.listen(env.port, '0.0.0.0', () => console.log(`EBK API running on http://0.0.0.0:${env.port}`));
+    app.listen(env.port, '0.0.0.0', () => console.log(`NOVABUY API running on http://0.0.0.0:${env.port}`));
 
     const sweep = () =>
       expireUnpaidOrders()

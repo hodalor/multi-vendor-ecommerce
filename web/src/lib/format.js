@@ -47,5 +47,5 @@ export const GHANA_REGIONS = [
 export const FALLBACK_IMG =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="#F1F4F9"/><circle cx="200" cy="200" r="56" fill="#0A0B0F"/><text x="200" y="212" font-family="Arial" font-weight="700" font-size="34" fill="#fff" text-anchor="middle">EBK</text></svg>'
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="#F1F4F9"/><circle cx="200" cy="200" r="56" fill="#0A0B0F"/><text x="200" y="212" font-family="Arial" font-weight="700" font-size="28" fill="#fff" text-anchor="middle">NB</text></svg>'
   );

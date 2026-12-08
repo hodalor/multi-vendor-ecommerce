@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 const CartContext = createContext(null);
-const KEY = 'ebk_cart';
+const KEY = 'novabuy_cart';
 
 const load = () => {
   try {

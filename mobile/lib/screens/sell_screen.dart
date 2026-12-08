@@ -75,7 +75,7 @@ class _SellScreenState extends State<SellScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sell on EBK')),
+      appBar: AppBar(title: const Text('Sell on NOVABUY')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _existing != null

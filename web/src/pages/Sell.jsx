@@ -109,7 +109,7 @@ export default function Sell() {
   return (
     <div className="container sell-page">
       <header className="sell-hero">
-        <h1>Sell on EBK</h1>
+        <h1>Sell on NOVABUY</h1>
         <p className="muted">Reach buyers across Ghana. Complete KYC — admins approve every seller before listing.</p>
       </header>
 

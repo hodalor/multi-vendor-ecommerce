@@ -77,7 +77,7 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                _register ? 'Track orders and check out faster.' : 'Sign in to continue to EBK.',
+                _register ? 'Track orders and check out faster.' : 'Sign in to continue to NOVABUY.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: AppColors.text2),
               ),
@@ -143,7 +143,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   _error = null;
                 }),
                 child: Text(
-                  _register ? 'Already have an account? Sign in' : 'New to EBK? Create an account',
+                  _register ? 'Already have an account? Sign in' : 'New to NOVABUY? Create an account',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),

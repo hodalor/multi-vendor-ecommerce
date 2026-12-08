@@ -104,7 +104,7 @@ class _AccountScreenState extends State<AccountScreen> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const CircleAvatar(backgroundColor: AppColors.brand50, child: Icon(Icons.storefront_rounded, color: AppColors.brand)),
-              title: Text(user.isVendor ? 'Seller status' : 'Sell on EBK', style: const TextStyle(fontWeight: FontWeight.w700)),
+              title: Text(user.isVendor ? 'Seller status' : 'Sell on NOVABUY', style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(user.isVendor ? 'View application / seller tips' : 'Apply to sell — KYC approved by admin'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SellScreen())),

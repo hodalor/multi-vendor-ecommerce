@@ -80,7 +80,7 @@ export default function Home() {
   useEffect(() => {
     Promise.all([
       api('/products', { params: { featured: true, limit: 8 } }),
-      api('/products', { params: { flash: true, limit: 4, sort: 'popular' } }),
+      api('/products', { params: { flash: true, limit: 6, sort: 'popular' } }),
       api('/products', { params: { limit: 8, sort: 'newest' } }),
       api('/promotions').catch(() => ({ promotions: [] })),
     ])
@@ -96,6 +96,8 @@ export default function Home() {
 
   const hero = featured[0];
   const liveCombos = promotions.flatMap((p) => (p.combos || []).map((c) => ({ ...c, promoName: p.name })));
+  const popularCats = categories.slice(0, 10);
+  const dealItems = (flash.length ? flash : featured).slice(0, 5);
 
   return (
     <div className="home">
@@ -106,46 +108,84 @@ export default function Home() {
       )}
 
       <section className="container hero-wrap">
-        <HeroCarousel
-          carousel={settings.content.heroCarousel}
-          fallback={{
-            eyebrow: <> <Zap size={14} /> {heroCopy.eyebrow || 'New season, new tech'}</>,
-            title: heroCopy.title || 'Premium tech.',
-            highlight: heroCopy.highlight || 'Honest prices.',
-            subtitle: heroCopy.subtitle,
-            visual: hero ? (
-              <Link to={`/p/${hero.slug}`} className="hero-product">
-                <img src={hero.images?.[0] || FALLBACK_IMG} alt={hero.name} />
-                <div className="hero-product-info">
-                  <span>{hero.brand}</span>
-                  <strong>{hero.name}</strong>
-                  <em>{formatPrice(hero.price)}</em>
-                </div>
+        <aside className="hero-cats">
+          <div className="hero-cats-head">
+            <strong>Categories</strong>
+            <Link to="/shop">All</Link>
+          </div>
+          <nav className="hero-cats-list">
+            {popularCats.map((c) => (
+              <Link key={c._id} to={`/c/${c.slug}`} className="hero-cat-item">
+                <span className="hero-cat-icon">
+                  {c.image ? <img src={c.image} alt="" /> : <CategoryIcon name={c.icon} size={18} />}
+                </span>
+                <span className="hero-cat-name">{c.name}</span>
+                <span className="hero-cat-count">{c.productCount || 0}</span>
               </Link>
-            ) : (
-              <img src={logo} alt={settings.branding.siteName} className="hero-logo" />
-            ),
-          }}
-        />
+            ))}
+          </nav>
+        </aside>
 
-        <div className="hero-side">
-          <Link to="/c/laptops-computers" className="promo promo-blue">
-            <span className="eyebrow">Work & study</span>
-            <h3>Laptops from top brands</h3>
-            <span className="link-arrow">Explore <ArrowRight size={15} /></span>
-          </Link>
-          <Link to="/c/accessories" className="promo promo-light">
-            <span className="eyebrow">Up to 25% off</span>
-            <h3>Audio & accessories</h3>
-            <span className="link-arrow">Shop deals <ArrowRight size={15} /></span>
-          </Link>
+        <div className="hero-stage">
+          <HeroCarousel
+            carousel={settings.content.heroCarousel}
+            fallback={{
+              eyebrow: <> <Zap size={14} /> {heroCopy.eyebrow || 'Shop NOVABUY'}</>,
+              title: heroCopy.title || 'Everything you need.',
+              highlight: heroCopy.highlight || 'Better prices.',
+              subtitle: heroCopy.subtitle,
+              visual: hero ? (
+                <Link to={`/p/${hero.slug}`} className="hero-product">
+                  <img src={hero.images?.[0] || FALLBACK_IMG} alt={hero.name} />
+                  <div className="hero-product-info">
+                    <span>{hero.brand}</span>
+                    <strong>{hero.name}</strong>
+                    <em>{formatPrice(hero.price)}</em>
+                  </div>
+                </Link>
+              ) : (
+                <img src={logo} alt={settings.branding.siteName} className="hero-logo" />
+              ),
+            }}
+          />
         </div>
+
+        <aside className="hero-deals">
+          <div className="hero-deals-head">
+            <div>
+              <strong>{flashDeal.title || "Today's deals"}</strong>
+              {flashDeal.showCountdown !== false && (
+                <span className="hero-deals-timer">{h}:{m}:{s}</span>
+              )}
+            </div>
+            <Link to="/shop?flash=true" className="link-arrow">See all</Link>
+          </div>
+          <div className="hero-deals-list">
+            {loading
+              ? Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton deal-skel" />)
+              : dealItems.map((p) => (
+                <Link key={p._id} to={`/p/${p.slug}`} className="deal-row">
+                  <img src={p.images?.[0] || FALLBACK_IMG} alt="" />
+                  <div>
+                    <strong>{p.name}</strong>
+                    <span className="deal-price">
+                      {formatPrice(p.price)}
+                      {p.compareAtPrice > p.price && <s>{formatPrice(p.compareAtPrice)}</s>}
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            {!loading && dealItems.length === 0 && (
+              <p className="muted small">Deals will appear here soon.</p>
+            )}
+          </div>
+        </aside>
       </section>
 
       <section className="container perks">
         {[
           [Truck, 'Fast delivery', 'Same-day in Accra, 1–3 days nationwide'],
-          [ShieldCheck, 'Genuine & warrantied', 'Sourced directly from authorised channels'],
+          [ShieldCheck, 'Genuine & warrantied', 'Sourced from trusted sellers'],
           [BadgeCheck, 'Secure payment', 'MoMo, card or pay on delivery'],
           [Headset, 'Real support', 'Talk to a human, 7 days a week'],
         ].map(([Icon, title, text]) => (
@@ -160,21 +200,7 @@ export default function Home() {
       </section>
 
       <div className="container">
-        {error && <div className="alert">Couldn't load products: {error}. Is the API running?</div>}
-
-        <Section title="Shop by category" subtitle="Find exactly what you need">
-          <div className="cat-grid">
-            {categories.map((c) => (
-              <Link key={c._id} to={`/c/${c.slug}`} className="cat-tile">
-                <div className="cat-tile-img">
-                  {c.image ? <img src={c.image} alt="" loading="lazy" /> : <CategoryIcon name={c.icon} size={30} />}
-                </div>
-                <strong>{c.name}</strong>
-                <span>{c.productCount} items</span>
-              </Link>
-            ))}
-          </div>
-        </Section>
+        {error && <div className="alert">Couldn&apos;t load products: {error}. Is the API running?</div>}
 
         {liveCombos.length > 0 && (
           <Section
@@ -211,7 +237,7 @@ export default function Home() {
           </section>
         )}
 
-        <Section title="Featured picks" subtitle="Hand-picked by the EBK team" link="/shop?featured=true">
+        <Section title="Featured picks" subtitle="Hand-picked by the NOVABUY team" link="/shop?featured=true">
           <Grid products={featured} loading={loading} />
         </Section>
 
@@ -221,14 +247,14 @@ export default function Home() {
           ))}
         </section>
 
-        <Section title="Just arrived" subtitle="The latest additions to our store" link="/shop">
+        <Section title="Just arrived" subtitle="Fresh listings from sellers across Ghana" link="/shop">
           <Grid products={latest} loading={loading} />
         </Section>
 
         <section className="newsletter">
           <div>
             <h2>Get deals before everyone else</h2>
-            <p>Join our list for early access to flash sales and new arrivals. No spam, ever.</p>
+            <p>Join NOVABUY for early access to flash sales and new arrivals. No spam, ever.</p>
           </div>
           <form onSubmit={(e) => e.preventDefault()}>
             <input type="email" placeholder="Your email address" required />

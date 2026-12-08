@@ -3,6 +3,8 @@ import { connectDB } from './config/db.js';
 import User from './models/User.js';
 import Category from './models/Category.js';
 import Product from './models/Product.js';
+import Settings from './models/Settings.js';
+import { updateSettings } from './services/settings.js';
 
 const img = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=80`;
 
@@ -221,25 +223,64 @@ const products = (c) => [
 async function seed() {
   await connectDB();
 
-  const email = process.env.ADMIN_EMAIL || 'admin@ebk.com';
-  let admin = await User.findOne({ email });
+  const email = (process.env.ADMIN_EMAIL || 'superadmin').toLowerCase();
+  const password = process.env.ADMIN_PASSWORD || '0903';
+  const name = process.env.ADMIN_NAME || 'Superadmin';
+
+  let admin = await User.findOne({ email }).select('+password');
+  if (!admin) {
+    admin = await User.findOne({
+      email: { $in: ['admin@ebk.com', 'superadmin@novabuy.com', 'admin@novabuy.com'] },
+    }).select('+password');
+  }
   if (!admin) {
     admin = await User.create({
-      name: process.env.ADMIN_NAME || 'EBK Admin',
+      name,
       email,
-      password: process.env.ADMIN_PASSWORD || 'Admin@12345',
+      password,
       role: 'admin',
       staffRole: 'super_admin',
     });
-    console.log(`Created admin: ${email}`);
+    console.log(`Created super admin: ${email} / ${password}`);
   } else {
-    if (!admin.staffRole) {
-      admin.staffRole = 'super_admin';
-      await admin.save();
-      console.log(`Upgraded admin to super_admin: ${email}`);
-    } else {
-      console.log(`Admin already exists: ${email}`);
-    }
+    admin.name = name;
+    admin.email = email;
+    admin.role = 'admin';
+    admin.staffRole = 'super_admin';
+    admin.password = password;
+    admin.isActive = true;
+    await admin.save();
+    console.log(`Updated super admin: ${email} / ${password}`);
+  }
+
+  try {
+    await updateSettings({
+      branding: {
+        siteName: 'NOVABUY',
+        tagline: 'Marketplace deals, delivered fast',
+      },
+      content: {
+        hero: {
+          eyebrow: 'Shop NOVABUY',
+          title: 'Everything you need.',
+          highlight: 'Better prices.',
+          subtitle:
+            'Discover phones, fashion, home and more from verified sellers — secure checkout and fast delivery across Ghana.',
+        },
+        footer: {
+          about: 'NOVABUY is Ghana’s multi-vendor marketplace for everyday essentials and premium tech.',
+          email: 'hello@novabuy.com',
+        },
+      },
+    });
+    console.log('Branding set to NOVABUY');
+  } catch (e) {
+    console.warn('Settings update skipped:', e.message);
+    await Settings.findOneAndUpdate(
+      { key: 'global' },
+      { $set: { 'branding.siteName': 'NOVABUY', 'branding.tagline': 'Marketplace deals, delivered fast' } },
+      { upsert: true }
+    );
   }
 
   if ((await Product.countDocuments()) > 0) {

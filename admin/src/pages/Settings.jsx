@@ -425,7 +425,7 @@ function BrandingTab({ value, onChange }) {
             folder="branding"
             value={value.logoUrl}
             onChange={(logoUrl) => onChange({ ...value, logoUrl })}
-            hint="A square PNG with a transparent background works best. Leave empty to use the built-in EBK logo."
+            hint="A square PNG with a transparent background works best. Leave empty to use the built-in NOVABUY logo."
           />
         </div>
       </section>
@@ -434,7 +434,7 @@ function BrandingTab({ value, onChange }) {
         <div className="brand-preview">
           <img src={value.logoUrl || '/logo.png'} alt="" />
           <div>
-            <strong>{value.siteName || 'EBK'}</strong>
+            <strong>{value.siteName || 'NOVABUY'}</strong>
             <span>{value.tagline}</span>
           </div>
         </div>

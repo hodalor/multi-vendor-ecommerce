@@ -111,7 +111,8 @@ export async function publicVendorProfile(req, res) {
   if (!vendor) throw ApiError.notFound('Vendor not found');
 
   const { page, limit, skip } = paginate(req.query);
-  const [products, total] = await Promise.all([
+  const Review = (await import('../models/Review.js')).default;
+  const [products, total, closedDeals, reviews, reviewTotal] = await Promise.all([
     Product.find({ vendor: vendor._id, status: 'active' })
       .select('-costPrice')
       .populate('category', 'name slug')
@@ -119,9 +120,32 @@ export async function publicVendorProfile(req, res) {
       .skip(skip)
       .limit(limit),
     Product.countDocuments({ vendor: vendor._id, status: 'active' }),
+    Order.countDocuments({
+      vendors: vendor._id,
+      status: { $in: ['delivered', 'receipt_confirmed'] },
+    }),
+    Review.find({ vendor: vendor._id, kind: 'vendor', isVisible: true })
+      .populate('customer', 'name')
+      .sort({ createdAt: -1 })
+      .limit(20),
+    Review.countDocuments({ vendor: vendor._id, kind: 'vendor', isVisible: true }),
   ]);
 
-  res.json({ vendor, products, total, page, pages: Math.ceil(total / limit) });
+  res.json({
+    vendor,
+    products,
+    total,
+    page,
+    pages: Math.ceil(total / limit),
+    stats: {
+      products: total,
+      closedDeals,
+      soldCount: vendor.soldCount || 0,
+      rating: vendor.rating || 0,
+      reviewCount: vendor.reviewCount || reviewTotal,
+    },
+    reviews,
+  });
 }
 
 export async function listPublicVendors(req, res) {
@@ -254,7 +278,7 @@ function sanitizeOrderForVendor(order, vendorId) {
         region: o.shippingAddress.region,
         city: o.shippingAddress.city,
         phone: o.maskedPhone || '•••• (use in-app chat)',
-        street: o.hub?.name ? `Drop at hub: ${o.hub.name}` : 'Deliver to nearest EBK hub',
+        street: o.hub?.name ? `Drop at hub: ${o.hub.name}` : 'Deliver to nearest NOVABUY hub',
         landmark: o.hub?.address,
         email: undefined,
       };

@@ -141,7 +141,7 @@ export default function ProductForm() {
             <label className="field"><span>Product name</span><input required value={form.name} onChange={set('name')} placeholder="e.g. iPhone 15 Pro Max 256GB" /></label>
             <div className="form-row">
               <label className="field"><span>Brand</span><input value={form.brand} onChange={set('brand')} placeholder="Apple" /></label>
-              <label className="field"><span>SKU</span><input value={form.sku || ''} onChange={set('sku')} placeholder="EBK-IP15PM-256" /></label>
+              <label className="field"><span>SKU</span><input value={form.sku || ''} onChange={set('sku')} placeholder="NB-IP15PM-256" /></label>
             </div>
             <label className="field"><span>Description</span><textarea rows={5} value={form.description} onChange={set('description')} /></label>
             <div className="field">

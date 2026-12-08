@@ -28,18 +28,18 @@ export default function Login() {
     <div className="login">
       <div className="login-art">
         <div className="login-glow" />
-        <img src="/logo.png" alt="EBK" />
+        <img src="/logo.png" alt="NOVABUY" />
         <h1>Run your store with confidence.</h1>
         <p>Products, orders, customers and finances — all in one clean console.</p>
       </div>
       <div className="login-panel">
         <form className="login-card" onSubmit={submit}>
           <span className="login-badge"><Lock size={14} /> Admin access</span>
-          <h2>Sign in to EBK Admin</h2>
+          <h2>Sign in to NOVABUY Admin</h2>
           <p className="muted">Use your administrator credentials.</p>
           <label className="field">
-            <span>Email</span>
-            <input type="email" required autoComplete="username" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            <span>Username</span>
+            <input type="text" required autoComplete="username" placeholder="superadmin" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </label>
           <label className="field">
             <span>Password</span>

@@ -48,7 +48,7 @@ class AuthState extends ChangeNotifier {
 }
 
 class SettingsState extends ChangeNotifier {
-  StoreSettings settings = StoreSettings(siteName: 'EBK', tagline: 'Genuine tech, delivered');
+  StoreSettings settings = StoreSettings(siteName: 'NOVABUY', tagline: 'Genuine tech, delivered');
   bool loaded = false;
 
   Future<void> load() async {
@@ -61,7 +61,7 @@ class SettingsState extends ChangeNotifier {
 }
 
 class CartState extends ChangeNotifier {
-  static const _key = 'ebk_cart_v2';
+  static const _key = 'novabuy_cart_v2';
   final List<CartItem> items = [];
 
   int get count => items.fold(0, (s, i) => s + i.quantity);
@@ -69,7 +69,7 @@ class CartState extends ChangeNotifier {
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key) ?? prefs.getString('ebk_cart');
+    final raw = prefs.getString(_key) ?? prefs.getString('novabuy_cart');
     if (raw == null) return;
     try {
       items

@@ -32,19 +32,19 @@ const channelSchema = new Schema(
 );
 
 export const DEFAULT_SETTINGS = {
-  branding: { siteName: 'EBK', tagline: 'Genuine tech, delivered', logoUrl: '' },
+  branding: { siteName: 'NOVABUY', tagline: 'Marketplace deals, delivered fast', logoUrl: '' },
   content: {
     announcements: [
       { icon: 'truck', text: 'Free delivery on orders above GH₵1,500' },
-      { icon: 'shield', text: '100% genuine products with warranty' },
+      { icon: 'shield', text: 'Verified sellers · buyer protection' },
       { icon: 'phone', text: 'Call to order: 030 000 0000' },
     ],
     hero: {
-      eyebrow: 'New season, new tech',
-      title: 'Premium tech.',
-      highlight: 'Honest prices.',
+      eyebrow: 'Shop NOVABUY',
+      title: 'Everything you need.',
+      highlight: 'Better prices.',
       subtitle:
-        'Shop genuine phones, laptops and electronics from the brands you trust, with warranty on every purchase and same-day delivery in Accra.',
+        'Discover phones, fashion, home and more from verified sellers — secure checkout and fast delivery across Ghana.',
     },
     heroCarousel: {
       heightPx: 420,
@@ -55,7 +55,7 @@ export const DEFAULT_SETTINGS = {
       about:
         'Genuine phones, laptops and electronics at honest prices. Delivered fast across Ghana, backed by real warranties and real people.',
       phone: '030 000 0000',
-      email: 'hello@ebk.com',
+      email: 'hello@novabuy.com',
       address: 'Accra, Ghana',
       hours: 'Mon – Sat · 8am – 8pm',
       whatsapp: '',

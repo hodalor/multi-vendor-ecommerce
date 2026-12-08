@@ -99,7 +99,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 SliverToBoxAdapter(child: _flashDeals()),
               SliverToBoxAdapter(
                 child: SectionHeader('Featured picks',
-                    subtitle: 'Hand-picked by the EBK team', onMore: () => _openList(title: 'Featured picks', featured: true)),
+                    subtitle: 'Hand-picked by the NOVABUY team', onMore: () => _openList(title: 'Featured picks', featured: true)),
               ),
               SliverToBoxAdapter(child: ProductGrid(_featured)),
               SliverToBoxAdapter(

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search, ShoppingBag, User, Menu, X, Truck, ShieldCheck, Phone, LogOut, Package, Gift, Tag, Clock, Sparkles, MapPin,
 } from 'lucide-react';
@@ -104,7 +104,7 @@ export default function Header() {
                   {(user.role === 'vendor' || user.vendorProfile?.status === 'approved') && (
                     <Link to="/seller"><Package size={16} /> Seller hub</Link>
                   )}
-                  <Link to="/sell"><Package size={16} /> Sell on EBK</Link>
+                  <Link to="/sell"><Package size={16} /> Sell on NOVABUY</Link>
                   <button onClick={logout}><LogOut size={16} /> Sign out</button>
                 </div>
               </div>
@@ -124,18 +124,6 @@ export default function Header() {
           </nav>
         </div>
 
-        <div className="catbar hide-md">
-          <div className="container catbar-inner">
-            <NavLink to="/shop" end className="catbar-link">All products</NavLink>
-            {categories.map((c) => (
-              <NavLink key={c._id} to={`/c/${c.slug}`} className="catbar-link">
-                <CategoryIcon name={c.icon} size={16} />
-                {c.name}
-              </NavLink>
-            ))}
-            <Link to="/shop?flash=true" className="catbar-link deals">Flash deals</Link>
-          </div>
-        </div>
       </header>
 
       <div className={`drawer ${menuOpen ? 'open' : ''}`} onClick={() => setMenuOpen(false)}>

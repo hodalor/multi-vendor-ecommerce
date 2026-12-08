@@ -147,7 +147,7 @@ orderSchema.pre('validate', function () {
   if (!this.orderNumber) {
     const date = new Date().toISOString().slice(2, 10).replace(/-/g, '');
     const rand = Math.floor(1000 + Math.random() * 9000);
-    this.orderNumber = `EBK-${date}-${rand}`;
+    this.orderNumber = `NB-${date}-${rand}`;
   }
   if (this.shippingAddress?.phone && !this.maskedPhone) {
     const p = String(this.shippingAddress.phone).replace(/\s/g, '');

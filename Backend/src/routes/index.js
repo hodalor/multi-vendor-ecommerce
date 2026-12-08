@@ -20,7 +20,7 @@ import { uploadImages, uploadMiddleware } from '../controllers/uploadController.
 const router = Router();
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
 
-router.get('/health', (_req, res) => res.json({ status: 'ok', service: 'ebk-api', time: new Date() }));
+router.get('/health', (_req, res) => res.json({ status: 'ok', service: 'novabuy-api', time: new Date() }));
 
 // Store configuration
 router.get('/settings', settings.publicSettings);
@@ -50,6 +50,8 @@ router.get('/vendors', vendors.listPublicVendors);
 router.post('/vendors/apply', protect, vendors.applyVendor);
 router.get('/vendors/me/profile', protect, vendors.myVendor);
 router.patch('/vendors/me/profile', protect, vendors.updateMyVendor);
+router.get('/vendors/:vendorId/reviews', reviews.listVendorReviews);
+router.post('/vendors/:vendorId/reviews', protect, reviews.createVendorReview);
 router.get('/vendors/:idOrSlug', vendors.publicVendorProfile);
 
 // Customer orders & payments

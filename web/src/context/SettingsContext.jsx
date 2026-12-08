@@ -1,18 +1,18 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
 
-const KEY = 'ebk_settings';
+const KEY = 'novabuy_settings';
 
 // Shown on first paint and when the API is unreachable; replaced by the admin-managed values.
 const DEFAULTS = {
-  branding: { siteName: 'EBK', tagline: 'Genuine tech, delivered', logoUrl: '' },
+  branding: { siteName: 'NOVABUY', tagline: 'Marketplace deals, delivered fast', logoUrl: '' },
   content: {
     announcements: [],
     hero: {
-      eyebrow: 'New season, new tech',
-      title: 'Premium tech.',
-      highlight: 'Honest prices.',
-      subtitle: 'Shop genuine phones, laptops and electronics from the brands you trust.',
+      eyebrow: 'Shop NOVABUY',
+      title: 'Everything you need.',
+      highlight: 'Better prices.',
+      subtitle: 'Discover phones, fashion, home and more from verified sellers across Ghana.',
     },
     heroCarousel: { heightPx: 420, intervalMs: 5000, banners: [] },
     footer: { about: '', phone: '', email: '', address: '', hours: '' },
@@ -111,7 +111,7 @@ export function SettingsProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    document.title = `${settings.branding?.siteName || 'EBK'} · ${settings.branding?.tagline || ''}`.trim();
+    document.title = `${settings.branding?.siteName || 'NOVABUY'} · ${settings.branding?.tagline || ''}`.trim();
   }, [settings.branding?.siteName, settings.branding?.tagline]);
 
   const value = useMemo(() => {
