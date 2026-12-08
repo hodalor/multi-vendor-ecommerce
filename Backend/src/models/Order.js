@@ -117,6 +117,18 @@ const orderSchema = new mongoose.Schema(
       attempts: { type: Number, default: 0 },
       gatewayChannel: String,
       amountPaid: Number,
+      refund: {
+        amount: Number,
+        reference: String,
+        at: Date,
+        raw: mongoose.Schema.Types.Mixed,
+      },
+    },
+    tracking: {
+      carrier: String,
+      trackingNumber: String,
+      trackingUrl: String,
+      updatedAt: Date,
     },
     status: { type: String, enum: ORDER_STATUSES, default: 'pending' },
     statusHistory: [statusEventSchema],

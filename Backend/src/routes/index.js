@@ -15,12 +15,37 @@ import * as reviews from '../controllers/reviewController.js';
 import * as messages from '../controllers/messageController.js';
 import * as disputes from '../controllers/disputeController.js';
 import * as staff from '../controllers/staffController.js';
+import * as wishlist from '../controllers/wishlistController.js';
+import * as returns from '../controllers/returnController.js';
+import * as cron from '../controllers/cronController.js';
 import { uploadImages, uploadMiddleware } from '../controllers/uploadController.js';
+import { env } from '../config/env.js';
 
 const router = Router();
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
+const apiLimiter = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false });
 
-router.get('/health', (_req, res) => res.json({ status: 'ok', service: 'novabuy-api', time: new Date() }));
+router.get('/health', (_req, res) =>
+  res.json({
+    status: 'ok',
+    service: 'novabuy-api',
+    time: new Date(),
+    paystack: Boolean(env.paystack.secretKey),
+    email: Boolean(env.email.resendApiKey),
+    sms: Boolean(env.sms.hubtelClientId),
+    gcs: Boolean(env.gcs.bucket),
+    fcm: Boolean(env.fcmServerKey),
+    cron: Boolean(env.cronSecret),
+    sentry: Boolean(env.sentryDsn),
+  })
+);
+
+// External cron (Cloud Scheduler) — keep instance warm sweeps reliable
+router.get('/cron/run', cron.cronAuth, cron.runAll);
+router.post('/cron/run', cron.cronAuth, cron.runAll);
+router.post('/cron/payments', cron.cronAuth, cron.runPayments);
+router.post('/cron/sla', cron.cronAuth, cron.runSla);
+router.post('/cron/boosts', cron.cronAuth, cron.runBoosts);
 
 // Store configuration
 router.get('/settings', settings.publicSettings);
@@ -29,9 +54,14 @@ router.get('/settings', settings.publicSettings);
 router.post('/auth/register', authLimiter, auth.register);
 router.post('/auth/login', authLimiter, auth.login);
 router.post('/auth/admin/login', authLimiter, auth.adminLogin);
+router.post('/auth/forgot-password', authLimiter, auth.forgotPassword);
+router.post('/auth/reset-password', authLimiter, auth.resetPassword);
+router.post('/auth/verify-email', authLimiter, auth.verifyEmail);
 router.get('/auth/me', protect, auth.me);
 router.patch('/auth/me', protect, auth.updateMe);
 router.patch('/auth/me/password', protect, auth.changePassword);
+router.post('/auth/resend-verification', protect, auth.resendVerification);
+router.post('/auth/push-token', protect, auth.registerPushToken);
 
 // Catalog (public)
 router.get('/categories', optionalAuth, categories.listCategories);
@@ -65,11 +95,16 @@ router.post('/orders/:id/confirm-receipt', protect, vendors.confirmReceipt);
 router.get('/orders/:orderId/messages', protect, messages.listMessages);
 router.post('/orders/:orderId/messages', protect, messages.postMessage);
 router.post('/orders/:orderId/disputes', protect, disputes.openDispute);
+router.post('/orders/:orderId/returns', protect, returns.openReturn);
+router.get('/returns/mine', protect, returns.myReturns);
+router.get('/wishlist', protect, wishlist.listWishlist);
+router.post('/wishlist/:productId', protect, wishlist.addWishlist);
+router.delete('/wishlist/:productId', protect, wishlist.removeWishlist);
 router.get('/payments/verify/:reference', protect, orders.verifyPayment);
 router.post('/payments/paystack/webhook', payments.paystackWebhook);
 
 // Authenticated uploads (vendors + customers for KYC / POP)
-router.post('/uploads', protect, uploadMiddleware, uploadImages);
+router.post('/uploads', apiLimiter, protect, uploadMiddleware, uploadImages);
 
 // ---------- Vendor portal ----------
 const v = Router();
@@ -132,7 +167,10 @@ a.get('/orders', requirePermission('orders.view', 'orders.manage'), orders.listO
 a.patch('/orders/:id', requirePermission('orders.manage'), orders.updateOrderStatus);
 a.post('/orders/:id/receive-hub', requirePermission('orders.hub', 'orders.manage'), orders.receiveAtHub);
 a.post('/orders/:id/assign', requirePermission('orders.assign', 'orders.view_all'), staff.assignOrder);
+a.post('/orders/:id/refund', requirePermission('orders.manage', 'finance.manage', 'payouts.manage'), payments.adminRefundOrder);
 a.post('/orders/:orderId/remind', requirePermission('orders.manage'), vendors.adminRemindVendor);
+a.get('/returns', requirePermission('orders.view', 'disputes.view'), returns.adminListReturns);
+a.post('/returns/:id/resolve', requirePermission('orders.manage', 'disputes.resolve'), returns.adminResolveReturn);
 a.get('/disputes', requirePermission('disputes.view', 'disputes.resolve'), disputes.adminListDisputes);
 a.post('/disputes/:id/resolve', requirePermission('disputes.resolve'), disputes.adminResolveDispute);
 a.post('/disputes/:id/assign', requirePermission('disputes.assign', 'disputes.view_all'), staff.assignDispute);

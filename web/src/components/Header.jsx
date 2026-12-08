@@ -89,6 +89,7 @@ export default function Header() {
           </form>
 
           <nav className="header-actions">
+            <Link to="/wishlist" className="header-link hide-sm">Wishlist</Link>
             <Link to="/sell" className="header-link sell-link">Sell</Link>
             {(user?.role === 'vendor' || user?.vendorProfile?.status === 'approved') && (
               <Link to="/seller" className="header-link hide-sm">Seller hub</Link>

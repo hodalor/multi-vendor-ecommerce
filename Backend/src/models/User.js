@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 import { ALL_PERMISSIONS } from '../constants/permissions.js';
 
 const addressSchema = new mongoose.Schema(
@@ -25,13 +26,11 @@ const userSchema = new mongoose.Schema(
     phone: { type: String, trim: true },
     password: { type: String, required: true, minlength: 4, select: false },
     role: { type: String, enum: ['customer', 'vendor', 'admin'], default: 'customer' },
-    /** Jumia-style ops title when role === admin */
     staffRole: {
       type: String,
       enum: STAFF_ROLE_IDS,
       default: undefined,
     },
-    /** Granular menu permissions — source of truth for what staff can do */
     permissions: {
       type: [{ type: String, enum: ALL_PERMISSIONS }],
       default: undefined,
@@ -39,6 +38,12 @@ const userSchema = new mongoose.Schema(
     vendorProfile: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', default: null },
     addresses: [addressSchema],
     wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
+    fcmTokens: [{ type: String }],
+    emailVerified: { type: Boolean, default: false },
+    emailVerifyToken: { type: String, select: false },
+    emailVerifyExpires: { type: Date, select: false },
+    resetPasswordToken: { type: String, select: false },
+    resetPasswordExpires: { type: Date, select: false },
     isActive: { type: Boolean, default: true },
     lastLoginAt: Date,
   },
@@ -57,10 +62,28 @@ userSchema.methods.comparePassword = function (candidate) {
   return bcrypt.compare(candidate, this.password);
 };
 
+userSchema.methods.createPasswordResetToken = function () {
+  const raw = crypto.randomBytes(32).toString('hex');
+  this.resetPasswordToken = crypto.createHash('sha256').update(raw).digest('hex');
+  this.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000);
+  return raw;
+};
+
+userSchema.methods.createEmailVerifyToken = function () {
+  const raw = crypto.randomBytes(32).toString('hex');
+  this.emailVerifyToken = crypto.createHash('sha256').update(raw).digest('hex');
+  this.emailVerifyExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  return raw;
+};
+
 userSchema.methods.toJSON = function () {
   const obj = this.toObject();
   delete obj.password;
   delete obj.__v;
+  delete obj.resetPasswordToken;
+  delete obj.resetPasswordExpires;
+  delete obj.emailVerifyToken;
+  delete obj.emailVerifyExpires;
   return obj;
 };
 

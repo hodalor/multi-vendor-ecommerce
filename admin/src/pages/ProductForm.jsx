@@ -42,6 +42,8 @@ export default function ProductForm() {
           category: product.category?._id || product.category,
           vendor: vendorId,
           compareAtPrice: product.compareAtPrice ?? '',
+          specs: Array.isArray(product.specs) ? product.specs.map((s) => ({ key: s.key || '', value: s.value || '' })) : [],
+          highlights: Array.isArray(product.highlights) ? product.highlights : [],
         });
         setVendorInfo(product.vendor && typeof product.vendor === 'object' ? product.vendor : null);
       });

@@ -796,3 +796,10 @@ p { margin: 0; line-height: 1.6; }
 /* Soft white page canvas */
 .home, .page-shell, main { background: #fff; }
 body { background: #fff; }
+
+.specs-editor { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--line-2); }
+.specs-editor-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.spec-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; }
+.spec-row input { height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; }
+.pdp-highlights { margin: 14px 0 0; padding-left: 18px; color: var(--text-2); display: grid; gap: 6px; }
+.pdp-highlights li::marker { color: var(--brand); }

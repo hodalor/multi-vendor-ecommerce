@@ -75,3 +75,35 @@ export async function releaseEscrowForOrder(order) {
   order.paymentStatus = 'released';
   return order;
 }
+
+/** Reverse held (or released) escrow back off vendor wallets after refund/cancel/dispute. */
+export async function refundEscrowForOrder(order) {
+  const pendingByVendor = new Map();
+  const availableByVendor = new Map();
+
+  for (const item of order.items) {
+    if (!item.vendor) continue;
+    const earn = item.vendorEarns || 0;
+    if (!earn) continue;
+    const key = String(item.vendor);
+    if (item.escrowStatus === 'held') {
+      pendingByVendor.set(key, (pendingByVendor.get(key) || 0) + earn);
+      item.escrowStatus = 'refunded';
+    } else if (item.escrowStatus === 'released') {
+      availableByVendor.set(key, (availableByVendor.get(key) || 0) + earn);
+      item.escrowStatus = 'refunded';
+    }
+  }
+
+  for (const [vendorId, amount] of pendingByVendor) {
+    await Vendor.findByIdAndUpdate(vendorId, { $inc: { 'wallet.pendingBalance': -amount } });
+  }
+  for (const [vendorId, amount] of availableByVendor) {
+    await Vendor.findByIdAndUpdate(vendorId, {
+      $inc: { 'wallet.availableBalance': -amount, 'wallet.lifetimeEarnings': -amount },
+    });
+  }
+
+  order.paymentStatus = 'refunded';
+  return order;
+}

@@ -84,11 +84,22 @@ export async function adminResolveDispute(req, res) {
   await dispute.save();
 
   const order = await Order.findById(dispute.order);
+  let refund = null;
   if (order) {
     order.disputeStatus = decision;
     if (decision === 'resolved_buyer' && order.status === 'disputed') {
       order.status = 'cancelled';
       order.statusHistory.push({ status: 'cancelled', note: `Dispute resolved for buyer: ${dispute.resolution}`, by: req.user._id });
+      await order.save();
+      try {
+        const { refundOrder } = await import('../services/refunds.js');
+        refund = await refundOrder(order._id, {
+          reason: `Dispute resolved for buyer: ${dispute.resolution}`,
+          by: req.user._id,
+        });
+      } catch (err) {
+        console.error('Dispute refund failed:', err.message);
+      }
     } else if (order.status === 'disputed') {
       order.status = order.deliveredAt ? 'delivered' : 'processing';
       order.statusHistory.push({
@@ -96,9 +107,11 @@ export async function adminResolveDispute(req, res) {
         note: `Dispute ${decision}: ${dispute.resolution}`,
         by: req.user._id,
       });
+      await order.save();
+    } else {
+      await order.save();
     }
-    await order.save();
   }
 
-  res.json({ dispute, order });
+  res.json({ dispute, order: refund?.order || order, refund });
 }

@@ -20,9 +20,17 @@ export default function OrderDetail() {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [tracking, setTracking] = useState({ carrier: '', trackingNumber: '', trackingUrl: '' });
 
   useEffect(() => {
-    api(`/orders/${id}`).then((d) => setOrder(d.order)).catch((e) => setError(e.message));
+    api(`/orders/${id}`).then((d) => {
+      setOrder(d.order);
+      setTracking({
+        carrier: d.order.tracking?.carrier || '',
+        trackingNumber: d.order.tracking?.trackingNumber || '',
+        trackingUrl: d.order.tracking?.trackingUrl || '',
+      });
+    }).catch((e) => setError(e.message));
   }, [id]);
 
   const update = async (body) => {
@@ -37,6 +45,25 @@ export default function OrderDetail() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const refundCustomer = async () => {
+    if (!confirm('Issue a Paystack refund and unwind escrow for this order?')) return;
+    setSaving(true);
+    setError('');
+    try {
+      const d = await api(`/admin/orders/${id}/refund`, { method: 'POST', body: { reason: note || 'Admin refund' } });
+      setOrder(d.order || d);
+      setNote('');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveTracking = async () => {
+    await update({ tracking });
   };
 
   if (error && !order) return <div className="alert">{error}</div>;
@@ -75,8 +102,8 @@ export default function OrderDetail() {
         }
       />
       {error && <div className="alert">{error}</div>}
-      {order.status === 'cancelled' && order.paymentStatus === 'paid' && (
-        <div className="alert">This order was paid but is cancelled. Refund the customer, then mark it as refunded.</div>
+      {order.status === 'cancelled' && ['paid', 'held_in_escrow', 'released'].includes(order.paymentStatus) && (
+        <div className="alert">This order was paid but is cancelled. Use <strong>Refund via Paystack</strong> below to repay the customer and unwind escrow.</div>
       )}
 
       <div className="form-layout">
@@ -179,12 +206,30 @@ export default function OrderDetail() {
             {order.payment?.channel && <div className="kv"><span>Processed by</span><span className="cap">{order.payment.channel}{order.payment.gatewayChannel ? ` · ${order.payment.gatewayChannel.replace(/_/g, ' ')}` : ''}</span></div>}
             {order.payment?.reference && <div className="kv"><span>Reference</span><code className="small">{order.payment.reference}</code></div>}
             {order.payment?.amountPaid > 0 && <div className="kv"><span>Amount received</span><span>{formatPrice(order.payment.amountPaid)}</span></div>}
+            {order.payment?.refund?.reference && (
+              <div className="kv"><span>Refund ref</span><code className="small">{order.payment.refund.reference}</code></div>
+            )}
             {order.paymentStatus === 'unpaid' && order.status !== 'cancelled' && order.status !== 'awaiting_payment' && (
               <button className="btn btn-outline btn-block" disabled={saving} onClick={() => update({ paymentStatus: 'paid' })}>Mark as paid</button>
             )}
-            {order.paymentStatus === 'paid' && (
-              <button className="btn btn-outline btn-block danger" disabled={saving} onClick={() => confirm('Mark this order as refunded?') && update({ paymentStatus: 'refunded' })}>Mark as refunded</button>
+            {['paid', 'held_in_escrow', 'released'].includes(order.paymentStatus) && (
+              <button className="btn btn-outline btn-block danger" disabled={saving} onClick={refundCustomer}>
+                Refund via Paystack
+              </button>
             )}
+            {order.paymentStatus === 'paid' && (
+              <button className="btn btn-outline btn-block" disabled={saving} onClick={() => confirm('Mark refunded locally only (no gateway call)?') && update({ paymentStatus: 'refunded' })}>
+                Mark as refunded (manual)
+              </button>
+            )}
+          </section>
+
+          <section className="panel">
+            <h3>Tracking</h3>
+            <label className="field"><span>Carrier</span><input value={tracking.carrier} onChange={(e) => setTracking({ ...tracking, carrier: e.target.value })} placeholder="e.g. Hub courier" /></label>
+            <label className="field"><span>Tracking number</span><input value={tracking.trackingNumber} onChange={(e) => setTracking({ ...tracking, trackingNumber: e.target.value })} /></label>
+            <label className="field"><span>Tracking URL</span><input value={tracking.trackingUrl} onChange={(e) => setTracking({ ...tracking, trackingUrl: e.target.value })} placeholder="https://…" /></label>
+            <button className="btn btn-outline btn-block" disabled={saving} onClick={saveTracking}>Save tracking</button>
           </section>
 
           <section className="panel">

@@ -8,8 +8,9 @@ import Shop from './pages/Shop';
 import ProductDetail from './pages/ProductDetail';
 import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
-import { Login, Register } from './pages/Auth';
+import { Login, Register, ForgotPassword, ResetPassword, VerifyEmail } from './pages/Auth';
 import Account from './pages/Account';
+import Wishlist from './pages/Wishlist';
 import OrderDetail from './pages/OrderDetail';
 import PaymentCallback from './pages/PaymentCallback';
 import { FaqPage, PolicyPage } from './pages/ContentPage';
@@ -80,7 +81,11 @@ export default function App() {
           <Route path="/checkout" element={<RequireAuth><Checkout /></RequireAuth>} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/account" element={<RequireAuth><Account /></RequireAuth>} />
+          <Route path="/wishlist" element={<RequireAuth><Wishlist /></RequireAuth>} />
           <Route path="/orders/:id" element={<RequireAuth><OrderDetail /></RequireAuth>} />
           <Route path="/payment/callback" element={<RequireAuth><PaymentCallback /></RequireAuth>} />
           <Route path="/faq" element={<FaqPage />} />

@@ -85,4 +85,12 @@ export const paystack = {
       },
     });
   },
+
+  /** Full or partial refund of a successful charge (amount in GHS). */
+  async refund({ reference, amount, merchantNote }) {
+    const body = { transaction: reference, currency: 'GHS' };
+    if (amount != null) body.amount = Math.round(Number(amount) * 100);
+    if (merchantNote) body.merchant_note = merchantNote;
+    return call('/refund', { method: 'POST', body });
+  },
 };

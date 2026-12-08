@@ -7,6 +7,9 @@ import { expireBoosts } from './controllers/boostController.js';
 
 async function start() {
   try {
+    if (env.sentryDsn) {
+      console.log('SENTRY_DSN set — wire @sentry/node in production deploy if you want error reporting');
+    }
     await connectDB();
     app.listen(env.port, '0.0.0.0', () => console.log(`NOVABUY API running on http://0.0.0.0:${env.port}`));
 

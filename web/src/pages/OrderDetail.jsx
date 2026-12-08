@@ -95,6 +95,18 @@ export default function OrderDetail() {
     }
   };
 
+  const openReturn = async () => {
+    const reason = prompt('Why are you returning this order?');
+    if (!reason) return;
+    const details = prompt('More details (optional)') || '';
+    try {
+      await api(`/orders/${id}/returns`, { method: 'POST', body: { reason, details } });
+      alert('Return request submitted. We’ll review and process a refund if approved.');
+    } catch (e) {
+      alert(e.message);
+    }
+  };
+
   if (error) return <div className="container empty"><h3>{error}</h3><Link to="/account" className="btn btn-primary">My orders</Link></div>;
   if (!order) return <div className="container"><div className="skeleton block" /></div>;
 
@@ -230,8 +242,20 @@ export default function OrderDetail() {
               {confirming ? 'Confirming…' : 'Confirm receipt'}
             </button>
           )}
+          {order.tracking?.trackingNumber && (
+            <section className="card pad">
+              <h3>Tracking</h3>
+              <p>{order.tracking.carrier || 'Carrier'} · {order.tracking.trackingNumber}</p>
+              {order.tracking.trackingUrl && (
+                <a href={order.tracking.trackingUrl} target="_blank" rel="noreferrer" className="link-arrow">Track shipment</a>
+              )}
+            </section>
+          )}
           {['shipped', 'delivered', 'at_hub', 'receipt_confirmed'].includes(order.status) && order.disputeStatus === 'none' && (
             <button className="btn btn-outline btn-block" onClick={openDispute}>Open dispute</button>
+          )}
+          {['delivered', 'receipt_confirmed', 'shipped'].includes(order.status) && (
+            <button className="btn btn-outline btn-block" onClick={openReturn}>Request return / refund</button>
           )}
           {['awaiting_payment', 'pending', 'confirmed'].includes(order.status) && (
             <button className="btn btn-outline btn-block danger" onClick={cancel} disabled={cancelling}>

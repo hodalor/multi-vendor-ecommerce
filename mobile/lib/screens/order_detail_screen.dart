@@ -20,15 +20,33 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   String? _error;
   bool _cancelling = false;
   bool _confirming = false;
+  List<Map<String, dynamic>> _messages = [];
+  final _chatCtrl = TextEditingController();
+  bool _sending = false;
 
   @override
   void initState() {
     super.initState();
-    Api.instance.order(widget.orderId).then((o) {
-      if (mounted) setState(() => _order = o);
-    }).catchError((e) {
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _chatCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final o = await Api.instance.order(widget.orderId);
+      final msgs = await Api.instance.orderMessages(widget.orderId);
+      if (mounted) setState(() {
+        _order = o;
+        _messages = msgs;
+      });
+    } catch (e) {
       if (mounted) setState(() => _error = e.toString());
-    });
+    }
   }
 
   Future<void> _cancel() async {
@@ -79,6 +97,53 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
       if (mounted) setState(() => _confirming = false);
+    }
+  }
+
+  Future<void> _sendChat() async {
+    final text = _chatCtrl.text.trim();
+    if (text.isEmpty) return;
+    setState(() => _sending = true);
+    try {
+      final m = await Api.instance.postOrderMessage(widget.orderId, text);
+      setState(() {
+        _messages = [..._messages, m];
+        _chatCtrl.clear();
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _openDispute() async {
+    final reasonCtrl = TextEditingController();
+    final detailsCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Open dispute'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: reasonCtrl, decoration: const InputDecoration(labelText: 'Reason'), autofocus: true),
+            TextField(controller: detailsCtrl, decoration: const InputDecoration(labelText: 'Details (optional)'), maxLines: 3),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Submit')),
+        ],
+      ),
+    );
+    if (ok != true || reasonCtrl.text.trim().isEmpty) return;
+    try {
+      await Api.instance.openDispute(widget.orderId, reason: reasonCtrl.text.trim(), details: detailsCtrl.text.trim());
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Dispute opened')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     }
   }
 
@@ -158,17 +223,55 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         ]),
                       ],
                     )),
+                    const SizedBox(height: 12),
+                    _card(Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Order chat', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 10),
+                        if (_messages.isEmpty)
+                          const Text('No messages yet.', style: TextStyle(color: AppColors.text2))
+                        else
+                          for (final m in _messages)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Align(
+                                alignment: (m['senderRole'] == 'customer') ? Alignment.centerRight : Alignment.centerLeft,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: (m['senderRole'] == 'customer') ? AppColors.brand.withValues(alpha: 0.12) : AppColors.line,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text('${m['body'] ?? ''}', style: const TextStyle(fontSize: 13.5)),
+                                ),
+                              ),
+                            ),
+                        Row(children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _chatCtrl,
+                              decoration: const InputDecoration(hintText: 'Write a message…', isDense: true),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: _sending ? null : _sendChat,
+                            icon: const Icon(Icons.send_rounded),
+                            color: AppColors.brand,
+                          ),
+                        ]),
+                      ],
+                    )),
                     if (o.status == 'delivered') ...[
                       const SizedBox(height: 16),
                       FilledButton(
                         onPressed: _confirming ? null : _confirmReceipt,
                         child: Text(_confirming ? 'Confirming…' : 'Confirm receipt'),
                       ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Confirming receipt releases seller funds held in escrow.',
-                        style: TextStyle(color: AppColors.text2, fontSize: 12.5),
-                      ),
+                    ],
+                    if (['shipped', 'delivered', 'at_hub', 'receipt_confirmed'].contains(o.status)) ...[
+                      const SizedBox(height: 10),
+                      OutlinedButton(onPressed: _openDispute, child: const Text('Open dispute')),
                     ],
                     if (o.cancellable) ...[
                       const SizedBox(height: 16),
@@ -187,12 +290,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: const Color(0xFFE7F8EE),
+          color: const Color(0xFFFFF1F3),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFC5ECD5)),
+          border: Border.all(color: const Color(0xFFFFE0E6)),
         ),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 30),
+          const Icon(Icons.check_circle_rounded, color: AppColors.brand, size: 30),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

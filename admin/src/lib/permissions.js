@@ -27,6 +27,7 @@ export const NAV_PERMISSIONS = {
   '/vendors': ['vendors.view', 'vendors.approve'],
   '/moderation': ['moderation.products', 'moderation.categories'],
   '/disputes': ['disputes.view', 'disputes.resolve'],
+  '/returns': ['orders.view', 'orders.manage', 'disputes.view'],
   '/products': ['products.view', 'products.manage'],
   '/categories': ['categories.view', 'categories.manage'],
   '/boosts': ['boosts.view', 'boosts.manage'],

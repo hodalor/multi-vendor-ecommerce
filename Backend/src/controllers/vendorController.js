@@ -166,17 +166,54 @@ export async function listPublicVendors(req, res) {
 
 export async function vendorDashboard(req, res) {
   const vendor = req.vendor;
-  const [pendingOrders, processingOrders, lowStock, recentOrders, products] = await Promise.all([
-    Order.countDocuments({ vendors: vendor._id, status: { $in: ['pending', 'confirmed'] } }),
-    Order.countDocuments({ vendors: vendor._id, status: { $in: ['processing', 'ready_for_pickup', 'shipped'] } }),
-    Product.countDocuments({
-      vendor: vendor._id,
-      status: 'active',
-      $expr: { $lte: ['$stock', '$lowStockThreshold'] },
-    }),
-    Order.find({ vendors: vendor._id }).sort({ createdAt: -1 }).limit(8),
-    Product.countDocuments({ vendor: vendor._id }),
-  ]);
+  const days = Math.min(90, Math.max(7, parseInt(req.query.days, 10) || 30));
+  const from = new Date(Date.now() - days * 86400000);
+
+  const [pendingOrders, processingOrders, lowStock, recentOrders, products, revenueSeries, topProducts, completed] =
+    await Promise.all([
+      Order.countDocuments({ vendors: vendor._id, status: { $in: ['pending', 'confirmed'] } }),
+      Order.countDocuments({ vendors: vendor._id, status: { $in: ['processing', 'ready_for_pickup', 'shipped'] } }),
+      Product.countDocuments({
+        vendor: vendor._id,
+        status: 'active',
+        $expr: { $lte: ['$stock', '$lowStockThreshold'] },
+      }),
+      Order.find({ vendors: vendor._id }).sort({ createdAt: -1 }).limit(8),
+      Product.countDocuments({ vendor: vendor._id }),
+      Order.aggregate([
+        {
+          $match: {
+            vendors: vendor._id,
+            createdAt: { $gte: from },
+            status: { $nin: ['cancelled', 'awaiting_payment'] },
+          },
+        },
+        {
+          $group: {
+            _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+            orders: { $sum: 1 },
+            revenue: { $sum: '$subtotal' },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+      Order.aggregate([
+        { $match: { vendors: vendor._id, createdAt: { $gte: from }, status: { $nin: ['cancelled', 'awaiting_payment'] } } },
+        { $unwind: '$items' },
+        { $match: { 'items.vendor': vendor._id } },
+        {
+          $group: {
+            _id: '$items.product',
+            name: { $first: '$items.name' },
+            units: { $sum: '$items.quantity' },
+            revenue: { $sum: { $multiply: ['$items.price', '$items.quantity'] } },
+          },
+        },
+        { $sort: { revenue: -1 } },
+        { $limit: 5 },
+      ]),
+      Order.countDocuments({ vendors: vendor._id, status: { $in: ['delivered', 'receipt_confirmed'] } }),
+    ]);
 
   res.json({
     vendor,
@@ -185,9 +222,17 @@ export async function vendorDashboard(req, res) {
       processingOrders,
       lowStock,
       products,
+      completedOrders: completed,
       pendingBalance: vendor.wallet.pendingBalance,
       availableBalance: vendor.wallet.availableBalance,
       lifetimeEarnings: vendor.wallet.lifetimeEarnings,
+    },
+    analytics: {
+      days,
+      daily: revenueSeries,
+      topProducts,
+      gmv: revenueSeries.reduce((s, d) => s + (d.revenue || 0), 0),
+      orders: revenueSeries.reduce((s, d) => s + (d.orders || 0), 0),
     },
     recentOrders: recentOrders.map((o) => sanitizeOrderForVendor(o, vendor._id)),
   });
@@ -332,12 +377,12 @@ export async function requestPayout(req, res) {
   if (!Number.isFinite(amount) || amount < min) {
     throw ApiError.badRequest(`Minimum payout is GH₵${min}`);
   }
-  if (amount > vendor.wallet.availableBalance) {
-    throw ApiError.badRequest('Insufficient available balance');
-  }
-
-  vendor.wallet.availableBalance -= amount;
-  await vendor.save();
+  const updated = await Vendor.findOneAndUpdate(
+    { _id: vendor._id, 'wallet.availableBalance': { $gte: amount } },
+    { $inc: { 'wallet.availableBalance': -amount } },
+    { new: true }
+  );
+  if (!updated) throw ApiError.badRequest('Insufficient available balance');
 
   const payout = await Payout.create({
     vendor: vendor._id,
@@ -352,7 +397,7 @@ export async function requestPayout(req, res) {
     },
     note: req.body.note,
   });
-  res.status(201).json({ payout, wallet: vendor.wallet });
+  res.status(201).json({ payout, wallet: updated.wallet });
 }
 
 // ---------- Buyer: confirm receipt → release escrow ----------

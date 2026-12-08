@@ -17,6 +17,18 @@ function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** Keep only filled label/value pairs for the PDP specs table */
+function normalizeSpecs(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((s) => ({
+      key: String(s?.key || '').trim(),
+      value: String(s?.value || '').trim(),
+    }))
+    .filter((s) => s.key && s.value)
+    .slice(0, 50);
+}
+
 export async function listProducts(req, res) {
   await expireBoosts().catch(() => {});
   const { q, category, brand, minPrice, maxPrice, featured, flash, condition, inStock, sort, status, vendor, boosted } =
@@ -28,9 +40,14 @@ export async function listProducts(req, res) {
   if (isAdmin && status) filter.status = status;
   else if (!isAdmin) filter.status = 'active';
 
+  let useText = false;
   if (q) {
-    const rx = new RegExp(escapeRegex(q), 'i');
-    filter.$or = [{ name: rx }, { brand: rx }, { tags: rx }, { sku: rx }];
+    const term = String(q).trim();
+    if (term) {
+      // Prefer Mongo text index when available; fall back to regex
+      filter.$text = { $search: term };
+      useText = true;
+    }
   }
   if (category) {
     const cat = /^[a-f\d]{24}$/i.test(category)
@@ -54,19 +71,44 @@ export async function listProducts(req, res) {
   }
 
   const projection = isAdmin ? '' : '-costPrice';
-  const sortSpec = SORTS[sort] || SORTS.boosted;
-  const [products, total] = await Promise.all([
-    Product.find(filter)
-      .select(projection)
-      .populate('category', 'name slug')
-      .populate('vendor', 'shopName slug badge rating logo')
-      .sort(sortSpec)
-      .skip(skip)
-      .limit(limit),
-    Product.countDocuments(filter),
-  ]);
+  const sortSpec = useText && !sort ? { score: { $meta: 'textScore' } } : SORTS[sort] || SORTS.boosted;
 
-  res.json({ products, total, page, pages: Math.ceil(total / limit) });
+  async function run(filterDoc, sortDoc) {
+    let qy = Product.find(filterDoc).select(projection);
+    if (filterDoc.$text) qy = qy.select({ score: { $meta: 'textScore' } });
+    const [products, total] = await Promise.all([
+      qy
+        .populate('category', 'name slug')
+        .populate('vendor', 'shopName slug badge rating logo')
+        .sort(sortDoc)
+        .skip(skip)
+        .limit(limit),
+      Product.countDocuments(filterDoc),
+    ]);
+    return { products, total };
+  }
+
+  let result;
+  try {
+    result = await run(filter, sortSpec);
+  } catch {
+    if (filter.$text) {
+      const term = String(q || '').trim();
+      const rx = new RegExp(escapeRegex(term), 'i');
+      delete filter.$text;
+      filter.$or = [{ name: rx }, { brand: rx }, { tags: rx }, { sku: rx }, { description: rx }];
+      result = await run(filter, SORTS[sort] || SORTS.boosted);
+    } else {
+      throw new Error('Product list query failed');
+    }
+  }
+
+  res.json({
+    products: result.products,
+    total: result.total,
+    page,
+    pages: Math.ceil(result.total / limit),
+  });
 }
 
 export async function getProduct(req, res) {
@@ -111,6 +153,12 @@ export async function createProduct(req, res) {
   delete payload.soldCount;
   delete payload.isBoosted;
   delete payload.boostScore;
+  if (payload.specs !== undefined) payload.specs = normalizeSpecs(payload.specs);
+  if (payload.highlights !== undefined) {
+    payload.highlights = Array.isArray(payload.highlights)
+      ? payload.highlights.map((h) => String(h || '').trim()).filter(Boolean).slice(0, 20)
+      : [];
+  }
 
   // Admin creating on behalf of a vendor — vendor assignment is required
   if (req.user.role === 'admin' && !req.vendor) {
@@ -175,15 +223,30 @@ export async function updateProduct(req, res) {
 
   if (!isAdmin) delete updates.vendor;
 
+  if (updates.specs !== undefined) updates.specs = normalizeSpecs(updates.specs);
+  if (updates.highlights !== undefined) {
+    updates.highlights = Array.isArray(updates.highlights)
+      ? updates.highlights.map((h) => String(h || '').trim()).filter(Boolean).slice(0, 20)
+      : [];
+  }
+
   if (!isAdmin && req.vendor) {
     const settings = await getSettings();
     if (settings.marketplace.requireProductApproval && product.status === 'active') {
-      const sensitive = ['name', 'description', 'images', 'price', 'category'].some((k) => updates[k] !== undefined);
+      const sensitive = ['name', 'description', 'images', 'price', 'category', 'specs'].some((k) => updates[k] !== undefined);
       if (sensitive) updates.status = 'pending_approval';
     }
   }
 
   Object.assign(product, updates);
+  if (updates.specs !== undefined) {
+    product.specs = updates.specs;
+    product.markModified('specs');
+  }
+  if (updates.highlights !== undefined) {
+    product.highlights = updates.highlights;
+    product.markModified('highlights');
+  }
   await product.save();
   res.json({ product });
 }

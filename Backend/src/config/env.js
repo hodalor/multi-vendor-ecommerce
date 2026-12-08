@@ -19,6 +19,9 @@ export const env = {
   clientOrigins: (process.env.CLIENT_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean),
   publicApiUrl: (process.env.PUBLIC_API_URL || `http://localhost:${port}`).replace(/\/$/, ''),
   webUrl: (process.env.WEB_URL || 'http://localhost:5173').replace(/\/$/, ''),
+  adminUrl: (process.env.ADMIN_URL || 'http://localhost:5174').replace(/\/$/, ''),
+  cronSecret: process.env.CRON_SECRET || '',
+  sentryDsn: process.env.SENTRY_DSN || '',
   gcs: {
     bucket: process.env.GCS_BUCKET || '',
     projectId: process.env.GCS_PROJECT_ID || '',
@@ -30,4 +33,14 @@ export const env = {
     publicKey: process.env.PAYSTACK_PUBLIC_KEY || '',
     baseUrl: (process.env.PAYSTACK_BASE_URL || 'https://api.paystack.co').replace(/\/$/, ''),
   },
+  email: {
+    resendApiKey: process.env.RESEND_API_KEY || '',
+    from: process.env.EMAIL_FROM || 'NOVABUY <noreply@novabuy.com>',
+  },
+  sms: {
+    hubtelClientId: process.env.HUBTEL_CLIENT_ID || '',
+    hubtelClientSecret: process.env.HUBTEL_CLIENT_SECRET || '',
+    senderId: process.env.HUBTEL_SENDER_ID || 'NOVABUY',
+  },
+  fcmServerKey: process.env.FCM_SERVER_KEY || '',
 };

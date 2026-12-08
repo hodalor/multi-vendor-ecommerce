@@ -378,12 +378,21 @@ export async function listOrders(req, res) {
 }
 
 export async function updateOrderStatus(req, res) {
-  const { status, note, paymentStatus, hub } = req.body;
+  const { status, note, paymentStatus, hub, tracking } = req.body;
   const order = await Order.findById(req.params.id);
   if (!order) throw ApiError.notFound('Order not found');
   const { mustFilterAssigned } = await import('../constants/permissions.js');
   if (mustFilterAssigned(req.user, 'orders.view_all') && String(order.assignedTo || '') !== String(req.user._id)) {
     throw ApiError.forbidden('This order is not assigned to you');
+  }
+
+  if (tracking && typeof tracking === 'object') {
+    order.tracking = {
+      carrier: tracking.carrier || order.tracking?.carrier,
+      trackingNumber: tracking.trackingNumber || order.tracking?.trackingNumber,
+      trackingUrl: tracking.trackingUrl || order.tracking?.trackingUrl,
+      updatedAt: new Date(),
+    };
   }
 
   if (paymentStatus && paymentStatus !== order.paymentStatus) {

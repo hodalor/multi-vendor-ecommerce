@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Check, ChevronRight, Minus, Plus, RotateCcw, ShieldCheck, ShoppingBag, Truck, Zap } from 'lucide-react';
+import { Check, ChevronRight, Heart, Minus, Plus, RotateCcw, ShieldCheck, ShoppingBag, Truck, Zap } from 'lucide-react';
 import { api } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { formatPrice, FALLBACK_IMG } from '../lib/format';
 import ProductCard, { Rating } from '../components/ProductCard';
@@ -9,6 +10,7 @@ import ProductCard, { Rating } from '../components/ProductCard';
 export default function ProductDetail() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { add } = useCart();
   const [product, setProduct] = useState(null);
   const [related, setRelated] = useState([]);
@@ -16,6 +18,25 @@ export default function ProductDetail() {
   const [active, setActive] = useState(0);
   const [qty, setQty] = useState(1);
   const [tab, setTab] = useState('overview');
+  const [saved, setSaved] = useState(false);
+
+  const toggleWish = async () => {
+    if (!user) {
+      navigate('/login', { state: { from: `/p/${slug}` } });
+      return;
+    }
+    try {
+      if (saved) {
+        await api(`/wishlist/${product._id}`, { method: 'DELETE' });
+        setSaved(false);
+      } else {
+        await api(`/wishlist/${product._id}`, { method: 'POST' });
+        setSaved(true);
+      }
+    } catch (e) {
+      alert(e.message);
+    }
+  };
 
   useEffect(() => {
     setProduct(null);
@@ -130,6 +151,9 @@ export default function ProductDetail() {
             >
               Buy now
             </button>
+            <button type="button" className={`btn btn-outline btn-lg ${saved ? 'active' : ''}`} onClick={toggleWish} aria-label="Save to wishlist">
+              <Heart size={18} fill={saved ? 'currentColor' : 'none'} />
+            </button>
           </div>
 
           <div className="assurance">
@@ -149,17 +173,24 @@ export default function ProductDetail() {
           ))}
         </div>
         {tab === 'overview' ? (
-          <p className="pdp-desc">{product.description || 'No description yet.'}</p>
+          <div className="pdp-overview">
+            <p className="pdp-desc">{product.description || 'No description yet.'}</p>
+            {product.highlights?.length > 0 && (
+              <ul className="pdp-highlights">
+                {product.highlights.map((h) => <li key={h}>{h}</li>)}
+              </ul>
+            )}
+          </div>
         ) : product.specs?.length ? (
           <table className="specs">
             <tbody>
-              {product.specs.map((s) => (
-                <tr key={s.key}><th>{s.key}</th><td>{s.value}</td></tr>
+              {product.specs.map((s, i) => (
+                <tr key={`${s.key}-${i}`}><th>{s.key}</th><td>{s.value}</td></tr>
               ))}
             </tbody>
           </table>
         ) : (
-          <p className="muted">Specifications coming soon.</p>
+          <p className="muted">No specifications listed for this product yet.</p>
         )}
       </div>
 
