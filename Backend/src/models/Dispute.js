@@ -15,6 +15,9 @@ const disputeSchema = new mongoose.Schema(
     resolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     resolvedAt: Date,
     evidenceUrls: [String],
+    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+    assignedAt: Date,
+    assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }
 );

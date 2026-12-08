@@ -1,8 +1,11 @@
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
+import Vendor from '../models/Vendor.js';
+import Dispute from '../models/Dispute.js';
 import Expense, { EXPENSE_CATEGORIES } from '../models/Expense.js';
 import { ApiError, paginate } from '../utils/ApiError.js';
+import { hasPermission, mustFilterAssigned } from '../constants/permissions.js';
 
 function rangeFromQuery(query) {
   const days = Math.min(365, Math.max(1, parseInt(query.days, 10) || 30));
@@ -31,7 +34,7 @@ export async function dashboard(req, res) {
     },
   ]);
 
-  const [daily, byStatus, topProducts, lowStock, recentOrders, customers, newCustomers, productCount, comboStats] =
+  const [daily, byStatus, topProducts, lowStock, customers, newCustomers, productCount, comboStats] =
     await Promise.all([
       Order.aggregate([
         { $match: revenueMatch(from, to) },
@@ -65,7 +68,6 @@ export async function dashboard(req, res) {
         .select('name images stock lowStockThreshold sku')
         .sort({ stock: 1 })
         .limit(8),
-      Order.find().populate('customer', 'name email').sort({ createdAt: -1 }).limit(6),
       User.countDocuments({ role: 'customer' }),
       User.countDocuments({ role: 'customer', createdAt: { $gte: from, $lte: to } }),
       Product.countDocuments({ status: 'active' }),
@@ -91,26 +93,86 @@ export async function dashboard(req, res) {
     series.push(dailyMap.get(key) || { _id: key, revenue: 0, orders: 0 });
   }
 
+  const assignedOnlyOrders = mustFilterAssigned(req.user, 'orders.view_all');
+  const assignedOnlyMods = mustFilterAssigned(req.user, 'moderation.view_all');
+  const assignedOnlyVendors = mustFilterAssigned(req.user, 'vendors.view_all');
+  const assignedOnlyDisputes = mustFilterAssigned(req.user, 'disputes.view_all');
+  const me = req.user._id;
+
+  const orderAssignFilter = assignedOnlyOrders ? { assignedTo: me } : {};
+  const productAssignFilter = assignedOnlyMods ? { assignedTo: me } : {};
+  const vendorAssignFilter = assignedOnlyVendors ? { assignedTo: me } : {};
+  const disputeAssignFilter = assignedOnlyDisputes ? { assignedTo: me } : {};
+
+  const [myOrders, pendingProducts, pendingVendors, openDisputes, hubQueue, unassignedOrders, unassignedProducts, unassignedVendors] =
+    await Promise.all([
+      hasPermission(req.user, 'orders.view')
+        ? Order.countDocuments({ ...orderAssignFilter, status: { $nin: ['cancelled', 'receipt_confirmed'] } })
+        : 0,
+      hasPermission(req.user, 'moderation.products')
+        ? Product.countDocuments({ status: 'pending_approval', ...productAssignFilter })
+        : 0,
+      hasPermission(req.user, 'vendors.view')
+        ? Vendor.countDocuments({ status: 'pending', ...vendorAssignFilter })
+        : 0,
+      hasPermission(req.user, 'disputes.view')
+        ? Dispute.countDocuments({ status: { $in: ['open', 'under_review'] }, ...disputeAssignFilter })
+        : 0,
+      hasPermission(req.user, 'orders.hub')
+        ? Order.countDocuments({ status: { $in: ['ready_for_pickup', 'at_hub'] }, ...orderAssignFilter })
+        : 0,
+      hasPermission(req.user, 'orders.assign') || hasPermission(req.user, 'orders.view_all')
+        ? Order.countDocuments({ $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }], status: { $nin: ['cancelled', 'receipt_confirmed'] } })
+        : 0,
+      hasPermission(req.user, 'moderation.assign') || hasPermission(req.user, 'moderation.view_all')
+        ? Product.countDocuments({ status: 'pending_approval', $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }] })
+        : 0,
+      hasPermission(req.user, 'vendors.assign') || hasPermission(req.user, 'vendors.view_all')
+        ? Vendor.countDocuments({ status: 'pending', $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }] })
+        : 0,
+    ]);
+
+  const showAnalytics = hasPermission(req.user, 'dashboard.analytics');
+
   res.json({
     range: { from, to },
+    staffRole: req.user.staffRole || 'super_admin',
+    queues: {
+      myOrders,
+      pendingProducts,
+      pendingVendors,
+      openDisputes,
+      hubQueue,
+      unassignedOrders,
+      unassignedProducts,
+      unassignedVendors,
+    },
     summary: {
-      revenue: summary?.revenue || 0,
+      revenue: showAnalytics ? summary?.revenue || 0 : null,
       orders: summary?.orders || 0,
-      avgOrderValue: summary?.avgOrderValue || 0,
-      customers,
-      newCustomers,
+      avgOrderValue: showAnalytics ? summary?.avgOrderValue || 0 : null,
+      customers: hasPermission(req.user, 'customers.view') ? customers : null,
+      newCustomers: hasPermission(req.user, 'customers.view') ? newCustomers : null,
       products: productCount,
     },
-    daily: series,
-    combos: {
-      units: comboStats[0]?.units || 0,
-      revenue: comboStats[0]?.revenue || 0,
-      profit: (comboStats[0]?.revenue || 0) - (comboStats[0]?.cost || 0),
-    },
+    daily: showAnalytics ? series : [],
+    combos: showAnalytics
+      ? {
+          units: comboStats[0]?.units || 0,
+          revenue: comboStats[0]?.revenue || 0,
+          profit: (comboStats[0]?.revenue || 0) - (comboStats[0]?.cost || 0),
+        }
+      : null,
     byStatus: Object.fromEntries(byStatus.map((s) => [s._id, s.count])),
-    topProducts,
-    lowStock,
-    recentOrders,
+    topProducts: showAnalytics ? topProducts : [],
+    lowStock: hasPermission(req.user, 'products.view') ? lowStock : [],
+    recentOrders: hasPermission(req.user, 'orders.view')
+      ? await Order.find(orderAssignFilter)
+          .populate('customer', 'name email')
+          .populate('assignedTo', 'name')
+          .sort({ createdAt: -1 })
+          .limit(6)
+      : [],
   });
 }
 

@@ -43,11 +43,21 @@ export async function adminListDisputes(req, res) {
   const { page, limit, skip } = paginate(req.query);
   const filter = {};
   if (req.query.status) filter.status = req.query.status;
+  const { mustFilterAssigned } = await import('../constants/permissions.js');
+  const assigned = req.query.assigned;
+  if (mustFilterAssigned(req.user, 'disputes.view_all') || assigned === 'me') {
+    filter.assignedTo = req.user._id;
+  } else if (assigned === 'unassigned') {
+    filter.$and = [{ $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }] }];
+  } else if (assigned && assigned !== 'all') {
+    filter.assignedTo = assigned;
+  }
   const [disputes, total] = await Promise.all([
     Dispute.find(filter)
       .populate('order', 'orderNumber status total')
       .populate('vendor', 'shopName phone email')
       .populate('openedBy', 'name email')
+      .populate('assignedTo', 'name email staffRole')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit),
@@ -59,6 +69,10 @@ export async function adminListDisputes(req, res) {
 export async function adminResolveDispute(req, res) {
   const dispute = await Dispute.findById(req.params.id);
   if (!dispute) throw ApiError.notFound('Dispute not found');
+  const { mustFilterAssigned } = await import('../constants/permissions.js');
+  if (mustFilterAssigned(req.user, 'disputes.view_all') && String(dispute.assignedTo || '') !== String(req.user._id)) {
+    throw ApiError.forbidden('This dispute is not assigned to you');
+  }
   const { decision, resolution } = req.body;
   if (!['resolved_buyer', 'resolved_vendor', 'closed'].includes(decision)) {
     throw ApiError.badRequest('Invalid decision');

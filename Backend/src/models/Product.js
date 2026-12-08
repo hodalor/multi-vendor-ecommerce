@@ -32,6 +32,10 @@ const productSchema = new mongoose.Schema(
     rejectionReason: String,
     approvedAt: Date,
     approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    /** Catalog reviewer assignee (ER queue) */
+    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+    assignedAt: Date,
+    assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     // Boost ranking
     isBoosted: { type: Boolean, default: false, index: true },
     boostEndsAt: Date,

@@ -278,10 +278,20 @@ export async function getOrder(req, res) {
   const order = await Order.findById(req.params.id)
     .populate('customer', 'name email phone')
     .populate('vendors', 'shopName slug badge phone email')
-    .populate('primaryVendor', 'shopName slug badge phone email');
+    .populate('primaryVendor', 'shopName slug badge phone email')
+    .populate('assignedTo', 'name email staffRole');
   if (!order) throw ApiError.notFound('Order not found');
   const isOwner = String(order.customer._id) === String(req.user._id);
   if (!isOwner && req.user.role !== 'admin') throw ApiError.notFound('Order not found');
+  if (req.user.role === 'admin') {
+    const { mustFilterAssigned, hasPermission } = await import('../constants/permissions.js');
+    if (!hasPermission(req.user, 'orders.view') && !hasPermission(req.user, 'orders.manage')) {
+      throw ApiError.forbidden('You do not have permission to view orders');
+    }
+    if (mustFilterAssigned(req.user, 'orders.view_all') && String(order.assignedTo?._id || order.assignedTo || '') !== String(req.user._id)) {
+      throw ApiError.forbidden('This order is not assigned to you');
+    }
+  }
   const json = order.toObject();
   if (req.user.role !== 'admin') json.items.forEach((i) => delete i.costPrice);
   let siblings = [];
@@ -315,7 +325,7 @@ export async function cancelMyOrder(req, res) {
 }
 
 export async function listOrders(req, res) {
-  const { status, paymentStatus, q, from, to, vendor, delayed, hub } = req.query;
+  const { status, paymentStatus, q, from, to, vendor, delayed, hub, assigned } = req.query;
   const { page, limit, skip } = paginate(req.query);
   const filter = {};
   if (status) filter.status = status;
@@ -345,10 +355,20 @@ export async function listOrders(req, res) {
     filter.createdAt = { ...(filter.createdAt || {}), $lte: new Date(Date.now() - hours * 3600000) };
   }
 
+  const { mustFilterAssigned } = await import('../constants/permissions.js');
+  if (mustFilterAssigned(req.user, 'orders.view_all') || assigned === 'me') {
+    filter.assignedTo = req.user._id;
+  } else if (assigned === 'unassigned') {
+    filter.$and = [...(filter.$and || []), { $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }] }];
+  } else if (assigned && assigned !== 'all') {
+    filter.assignedTo = assigned;
+  }
+
   const [orders, total] = await Promise.all([
     Order.find(filter)
       .populate('customer', 'name email')
       .populate('primaryVendor', 'shopName phone email badge')
+      .populate('assignedTo', 'name email staffRole')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit),
@@ -361,6 +381,10 @@ export async function updateOrderStatus(req, res) {
   const { status, note, paymentStatus, hub } = req.body;
   const order = await Order.findById(req.params.id);
   if (!order) throw ApiError.notFound('Order not found');
+  const { mustFilterAssigned } = await import('../constants/permissions.js');
+  if (mustFilterAssigned(req.user, 'orders.view_all') && String(order.assignedTo || '') !== String(req.user._id)) {
+    throw ApiError.forbidden('This order is not assigned to you');
+  }
 
   if (paymentStatus && paymentStatus !== order.paymentStatus) {
     if (!PAYMENT_STATUSES.includes(paymentStatus)) throw ApiError.badRequest('Invalid payment status');
@@ -443,6 +467,10 @@ export async function updateOrderStatus(req, res) {
 export async function receiveAtHub(req, res) {
   const order = await Order.findById(req.params.id);
   if (!order) throw ApiError.notFound('Order not found');
+  const { mustFilterAssigned } = await import('../constants/permissions.js');
+  if (mustFilterAssigned(req.user, 'orders.view_all') && String(order.assignedTo || '') !== String(req.user._id)) {
+    throw ApiError.forbidden('This order is not assigned to you');
+  }
   if (!['ready_for_pickup', 'processing'].includes(order.status)) {
     throw ApiError.badRequest('Order must be ready for hub drop-off first');
   }

@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import { ALL_PERMISSIONS } from '../constants/permissions.js';
 
 const addressSchema = new mongoose.Schema(
   {
@@ -15,6 +16,8 @@ const addressSchema = new mongoose.Schema(
   { _id: true }
 );
 
+const STAFF_ROLE_IDS = ['super_admin', 'operations', 'catalog', 'vendor_ops', 'finance', 'support', 'custom'];
+
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -22,6 +25,17 @@ const userSchema = new mongoose.Schema(
     phone: { type: String, trim: true },
     password: { type: String, required: true, minlength: 6, select: false },
     role: { type: String, enum: ['customer', 'vendor', 'admin'], default: 'customer' },
+    /** Jumia-style ops title when role === admin */
+    staffRole: {
+      type: String,
+      enum: STAFF_ROLE_IDS,
+      default: undefined,
+    },
+    /** Granular menu permissions — source of truth for what staff can do */
+    permissions: {
+      type: [{ type: String, enum: ALL_PERMISSIONS }],
+      default: undefined,
+    },
     vendorProfile: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', default: null },
     addresses: [addressSchema],
     wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
@@ -32,6 +46,9 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.pre('save', async function () {
+  if (this.role === 'admin' && !this.staffRole) {
+    this.staffRole = 'super_admin';
+  }
   if (!this.isModified('password')) return;
   this.password = await bcrypt.hash(this.password, 12);
 });

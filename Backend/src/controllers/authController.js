@@ -1,6 +1,7 @@
 import User from '../models/User.js';
 import { signToken } from '../middleware/auth.js';
 import { ApiError } from '../utils/ApiError.js';
+import { effectivePermissions, permissionCatalog } from '../constants/permissions.js';
 
 export async function register(req, res) {
   const { name, email, password, phone } = req.body;
@@ -32,15 +33,31 @@ export async function login(req, res) {
 export async function adminLogin(req, res) {
   const user = await authenticate(req.body.email, req.body.password);
   if (user.role !== 'admin') throw ApiError.forbidden('Admin access required');
-  res.json({ user, token: signToken(user) });
+  if (!user.staffRole) {
+    user.staffRole = 'super_admin';
+    user.permissions = effectivePermissions({ ...user.toObject(), staffRole: 'super_admin' });
+    await user.save();
+  }
+  const payload = user.toJSON();
+  payload.permissions = effectivePermissions(user);
+  res.json({ user: payload, token: signToken(user), catalog: permissionCatalog() });
 }
 
 export async function me(req, res) {
+  if (req.user.role === 'admin' && !req.user.staffRole) {
+    req.user.staffRole = 'super_admin';
+    await req.user.save();
+  }
   const user = await req.user.populate({
     path: 'vendorProfile',
     select: 'shopName slug status badge logo wallet rating reviewCount',
   });
-  res.json({ user });
+  const payload = user.toJSON();
+  if (user.role === 'admin') {
+    payload.permissions = effectivePermissions(user);
+    payload.staffRole = user.staffRole || 'super_admin';
+  }
+  res.json({ user: payload });
 }
 
 export async function updateMe(req, res) {

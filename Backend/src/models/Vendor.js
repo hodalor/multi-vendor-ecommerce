@@ -72,6 +72,10 @@ const vendorSchema = new mongoose.Schema(
     rejectionReason: String,
     approvedAt: Date,
     approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    /** Vendor-ops assignee */
+    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+    assignedAt: Date,
+    assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     // Badge ladder: verified (red) after KYC docs approved; gold & forest awarded by admin on performance
     badge: { type: String, enum: BADGE_TIERS, default: 'none', index: true },
     badgeUpdatedAt: Date,

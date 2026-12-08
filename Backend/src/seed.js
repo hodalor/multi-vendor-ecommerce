@@ -229,10 +229,17 @@ async function seed() {
       email,
       password: process.env.ADMIN_PASSWORD || 'Admin@12345',
       role: 'admin',
+      staffRole: 'super_admin',
     });
     console.log(`Created admin: ${email}`);
   } else {
-    console.log(`Admin already exists: ${email}`);
+    if (!admin.staffRole) {
+      admin.staffRole = 'super_admin';
+      await admin.save();
+      console.log(`Upgraded admin to super_admin: ${email}`);
+    } else {
+      console.log(`Admin already exists: ${email}`);
+    }
   }
 
   if ((await Product.countDocuments()) > 0) {

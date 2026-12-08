@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
+import { effectivePermissions, hasPermission } from '../constants/permissions.js';
 
 export function signToken(user) {
   return jwt.sign({ id: user._id, role: user.role }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
@@ -32,8 +33,25 @@ export async function optionalAuth(req, _res, next) {
   next();
 }
 
+/** Any admin-console staff user (role === admin) */
 export function adminOnly(req, _res, next) {
   if (req.user?.role !== 'admin') throw ApiError.forbidden('Admin access required');
+  next();
+}
+
+export function requirePermission(...permissions) {
+  return (req, _res, next) => {
+    if (req.user?.role !== 'admin') throw ApiError.forbidden('Admin access required');
+    const ok = permissions.some((p) => hasPermission(req.user, p));
+    if (!ok) throw ApiError.forbidden('You do not have permission for this action');
+    next();
+  };
+}
+
+export function attachEffectivePermissions(req, _res, next) {
+  if (req.user?.role === 'admin') {
+    req.permissions = effectivePermissions(req.user);
+  }
   next();
 }
 

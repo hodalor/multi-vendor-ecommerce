@@ -363,16 +363,39 @@ export async function adminListVendors(req, res) {
     const rx = new RegExp(String(req.query.q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     filter.$or = [{ shopName: rx }, { email: rx }, { phone: rx }, { city: rx }];
   }
+  const { mustFilterAssigned } = await import('../constants/permissions.js');
+  const assigned = req.query.assigned;
+  if (mustFilterAssigned(req.user, 'vendors.view_all') || assigned === 'me') {
+    filter.assignedTo = req.user._id;
+  } else if (assigned === 'unassigned') {
+    filter.$and = [...(filter.$and || []), { $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }] }];
+  } else if (assigned && assigned !== 'all') {
+    filter.assignedTo = assigned;
+  }
   const [vendors, total] = await Promise.all([
-    Vendor.find(filter).populate('user', 'name email phone').sort({ createdAt: -1 }).skip(skip).limit(limit),
+    Vendor.find(filter)
+      .populate('user', 'name email phone')
+      .populate('assignedTo', 'name email staffRole')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit),
     Vendor.countDocuments(filter),
   ]);
   res.json({ vendors, total, page, pages: Math.ceil(total / limit), statuses: VENDOR_STATUSES, badges: BADGE_TIERS });
 }
 
 export async function adminGetVendor(req, res) {
-  const vendor = await Vendor.findById(req.params.id).populate('user', 'name email phone createdAt');
+  const vendor = await Vendor.findById(req.params.id)
+    .populate('user', 'name email phone createdAt')
+    .populate('assignedTo', 'name email staffRole');
   if (!vendor) throw ApiError.notFound('Vendor not found');
+  const { mustFilterAssigned } = await import('../constants/permissions.js');
+  if (
+    mustFilterAssigned(req.user, 'vendors.view_all') &&
+    String(vendor.assignedTo?._id || vendor.assignedTo || '') !== String(req.user._id)
+  ) {
+    throw ApiError.forbidden('This vendor case is not assigned to you');
+  }
   const productCount = await Product.countDocuments({ vendor: vendor._id });
   res.json({ vendor, productCount });
 }
@@ -381,6 +404,10 @@ export async function adminReviewVendor(req, res) {
   const settings = await getSettings();
   const vendor = await Vendor.findById(req.params.id);
   if (!vendor) throw ApiError.notFound('Vendor not found');
+  const { mustFilterAssigned } = await import('../constants/permissions.js');
+  if (mustFilterAssigned(req.user, 'vendors.view_all') && String(vendor.assignedTo || '') !== String(req.user._id)) {
+    throw ApiError.forbidden('This vendor case is not assigned to you');
+  }
 
   const { status, rejectionReason, badge, badgeNote, kycDecision, kycRejectionReason } = req.body;
   if (status) {

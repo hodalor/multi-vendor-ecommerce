@@ -3,13 +3,17 @@ import { useNavigate } from 'react-router-dom';
 import { Search, Store } from 'lucide-react';
 import { api, formatDate } from '../lib/api';
 import { PageHeader, Empty, Pagination, Status } from '../components/ui';
+import AssignSelect from '../components/AssignSelect';
+import { useAuth } from '../context/AuthContext';
 
 const STATUSES = ['', 'pending', 'approved', 'rejected', 'suspended'];
 const BADGE_CLASS = { verified: 'badge-verified', gold: 'badge-gold', forest: 'badge-forest' };
 
 export default function Vendors() {
   const navigate = useNavigate();
-  const [filters, setFilters] = useState({ status: 'pending', q: '', page: 1 });
+  const { can } = useAuth();
+  const canAssign = can('vendors.assign') || can('vendors.view_all');
+  const [filters, setFilters] = useState({ status: 'pending', q: '', assigned: '', page: 1 });
   const [q, setQ] = useState('');
   const [data, setData] = useState(null);
 
@@ -38,16 +42,23 @@ export default function Vendors() {
             <Search size={17} />
             <input placeholder="Search shop, email, phone, city" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
+          {can('vendors.view_all') && (
+            <select value={filters.assigned} onChange={(e) => setFilters({ ...filters, assigned: e.target.value, page: 1 })}>
+              <option value="">All assignees</option>
+              <option value="me">Assigned to me</option>
+              <option value="unassigned">Unassigned</option>
+            </select>
+          )}
         </div>
         {!data ? (
           <div className="skeleton tall" />
         ) : data.vendors.length === 0 ? (
-          <Empty icon={Store} title="No vendors" text="Vendor applications will appear here for KYC review." />
+          <Empty icon={Store} title="No vendors" text="Vendor cases assigned to you will appear here." />
         ) : (
           <div className="table-wrap">
             <table className="table">
               <thead>
-                <tr><th>Shop</th><th>Contact</th><th>City</th><th>Account</th><th>KYC</th><th>Badge</th><th>Applied</th></tr>
+                <tr><th>Shop</th><th>Contact</th><th>City</th><th>Account</th><th>KYC</th><th>Badge</th><th>Assignee</th><th>Applied</th></tr>
               </thead>
               <tbody>
                 {data.vendors.map((v) => (
@@ -68,6 +79,19 @@ export default function Vendors() {
                       {v.badge && v.badge !== 'none' ? (
                         <span className={`vendor-badge ${BADGE_CLASS[v.badge] || ''}`}>{v.badge}</span>
                       ) : '—'}
+                    </td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      {canAssign ? (
+                        <AssignSelect
+                          value={v.assignedTo}
+                          onAssign={async (assignedTo) => {
+                            await api(`/admin/vendors/${v._id}/assign`, { method: 'POST', body: { assignedTo } });
+                            setFilters((f) => ({ ...f }));
+                          }}
+                        />
+                      ) : (
+                        <span className="muted">{v.assignedTo?.name || '—'}</span>
+                      )}
                     </td>
                     <td className="muted">{formatDate(v.createdAt)}</td>
                   </tr>

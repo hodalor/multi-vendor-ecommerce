@@ -19,6 +19,9 @@ import Moderation from './pages/Moderation';
 import Boosts from './pages/Boosts';
 import Payouts from './pages/Payouts';
 import Disputes from './pages/Disputes';
+import Users from './pages/Users';
+import UserDetail from './pages/UserDetail';
+import { NAV_PERMISSIONS, canAny } from './lib/permissions';
 
 function Protected({ children }) {
   const { user, ready } = useAuth();
@@ -27,29 +30,40 @@ function Protected({ children }) {
   return children;
 }
 
+function Permit({ path, children }) {
+  const { user } = useAuth();
+  const needed = NAV_PERMISSIONS[path];
+  if (needed && !canAny(user, needed)) {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+}
+
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<Protected><Layout /></Protected>}>
-        <Route index element={<Dashboard />} />
-        <Route path="products" element={<Products />} />
-        <Route path="products/new" element={<ProductForm />} />
-        <Route path="products/:id" element={<ProductForm />} />
-        <Route path="categories" element={<Categories />} />
-        <Route path="moderation" element={<Moderation />} />
-        <Route path="vendors" element={<Vendors />} />
-        <Route path="vendors/:id" element={<VendorDetail />} />
-        <Route path="boosts" element={<Boosts />} />
-        <Route path="payouts" element={<Payouts />} />
-        <Route path="disputes" element={<Disputes />} />
-        <Route path="promotions" element={<Promotions />} />
-        <Route path="promotions/:id" element={<PromotionDetail />} />
-        <Route path="orders" element={<Orders />} />
-        <Route path="orders/:id" element={<OrderDetail />} />
-        <Route path="customers" element={<Customers />} />
-        <Route path="finance" element={<Finance />} />
-        <Route path="settings" element={<Settings />} />
+        <Route index element={<Permit path="/"><Dashboard /></Permit>} />
+        <Route path="products" element={<Permit path="/products"><Products /></Permit>} />
+        <Route path="products/new" element={<Permit path="/products"><ProductForm /></Permit>} />
+        <Route path="products/:id" element={<Permit path="/products"><ProductForm /></Permit>} />
+        <Route path="categories" element={<Permit path="/categories"><Categories /></Permit>} />
+        <Route path="moderation" element={<Permit path="/moderation"><Moderation /></Permit>} />
+        <Route path="vendors" element={<Permit path="/vendors"><Vendors /></Permit>} />
+        <Route path="vendors/:id" element={<Permit path="/vendors"><VendorDetail /></Permit>} />
+        <Route path="boosts" element={<Permit path="/boosts"><Boosts /></Permit>} />
+        <Route path="payouts" element={<Permit path="/payouts"><Payouts /></Permit>} />
+        <Route path="disputes" element={<Permit path="/disputes"><Disputes /></Permit>} />
+        <Route path="promotions" element={<Permit path="/promotions"><Promotions /></Permit>} />
+        <Route path="promotions/:id" element={<Permit path="/promotions"><PromotionDetail /></Permit>} />
+        <Route path="orders" element={<Permit path="/orders"><Orders /></Permit>} />
+        <Route path="orders/:id" element={<Permit path="/orders"><OrderDetail /></Permit>} />
+        <Route path="customers" element={<Permit path="/customers"><Customers /></Permit>} />
+        <Route path="finance" element={<Permit path="/finance"><Finance /></Permit>} />
+        <Route path="users" element={<Permit path="/users"><Users /></Permit>} />
+        <Route path="users/:id" element={<Permit path="/users"><UserDetail /></Permit>} />
+        <Route path="settings" element={<Permit path="/settings"><Settings /></Permit>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

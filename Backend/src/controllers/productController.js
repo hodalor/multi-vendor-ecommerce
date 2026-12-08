@@ -230,6 +230,13 @@ export async function vendorListProducts(req, res) {
 export async function adminApproveProduct(req, res) {
   const product = await Product.findById(req.params.id);
   if (!product) throw ApiError.notFound('Product not found');
+  const { mustFilterAssigned } = await import('../constants/permissions.js');
+  if (
+    mustFilterAssigned(req.user, 'moderation.view_all') &&
+    String(product.assignedTo || '') !== String(req.user._id)
+  ) {
+    throw ApiError.forbidden('This product is not assigned to you');
+  }
   const { decision, rejectionReason } = req.body;
   if (decision === 'approve') {
     product.status = 'active';
@@ -249,10 +256,20 @@ export async function adminApproveProduct(req, res) {
 export async function adminPendingProducts(req, res) {
   const { page, limit, skip } = paginate(req.query);
   const filter = { status: 'pending_approval' };
+  const { mustFilterAssigned } = await import('../constants/permissions.js');
+  const assigned = req.query.assigned;
+  if (mustFilterAssigned(req.user, 'moderation.view_all') || assigned === 'me') {
+    filter.assignedTo = req.user._id;
+  } else if (assigned === 'unassigned') {
+    filter.$and = [{ $or: [{ assignedTo: null }, { assignedTo: { $exists: false } }] }];
+  } else if (assigned && assigned !== 'all') {
+    filter.assignedTo = assigned;
+  }
   const [products, total] = await Promise.all([
     Product.find(filter)
       .populate('category', 'name slug')
       .populate('vendor', 'shopName email phone badge')
+      .populate('assignedTo', 'name email staffRole')
       .sort({ createdAt: 1 })
       .skip(skip)
       .limit(limit),

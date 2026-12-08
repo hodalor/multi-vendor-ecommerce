@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { AlertTriangle, Banknote, Gift, Package, ShoppingCart, TrendingUp, Users, ArrowRight } from 'lucide-react';
+import {
+  AlertTriangle, Banknote, Gift, Package, ShoppingCart, TrendingUp, Users, ArrowRight,
+  Store, ShieldCheck, Scale, Truck,
+} from 'lucide-react';
 import { api, formatCompact, formatDate, formatPrice, FALLBACK_IMG, ORDER_STATUSES } from '../lib/api';
 import { PageHeader, StatCard, Status, Empty } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
+import { STAFF_ROLE_LABELS } from '../lib/permissions';
 
 const RANGES = [7, 30, 90, 365];
 
 export default function Dashboard() {
+  const { user, can } = useAuth();
   const [days, setDays] = useState(30);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -19,101 +25,144 @@ export default function Dashboard() {
   if (error) return <div className="alert">{error}</div>;
   if (!data) return <div className="skeleton tall" />;
 
-  const { summary, daily, byStatus, topProducts, lowStock, recentOrders, combos } = data;
-  const totalOrders = Object.values(byStatus).reduce((a, b) => a + b, 0) || 1;
+  const { summary, daily, byStatus, topProducts, lowStock, recentOrders, combos, queues } = data;
+  const totalOrders = Object.values(byStatus || {}).reduce((a, b) => a + b, 0) || 1;
+  const showAnalytics = can('dashboard.analytics') && summary.revenue != null;
+
+  const queueCards = [
+    can('orders.view') && { to: '/orders', label: 'My open orders', value: queues?.myOrders, icon: ShoppingCart, tone: 'dark' },
+    can('orders.hub') && { to: '/orders', label: 'Hub queue', value: queues?.hubQueue, icon: Truck, tone: 'blue' },
+    can('moderation.products') && { to: '/moderation', label: 'Product approvals', value: queues?.pendingProducts, icon: ShieldCheck, tone: 'amber' },
+    can('vendors.view') && { to: '/vendors', label: 'Vendor approvals', value: queues?.pendingVendors, icon: Store, tone: 'green' },
+    can('disputes.view') && { to: '/disputes', label: 'Open disputes', value: queues?.openDisputes, icon: Scale, tone: 'amber' },
+  ].filter(Boolean);
 
   return (
     <>
       <PageHeader
         title="Overview"
-        subtitle="Here's what's happening in your store."
+        subtitle={`${STAFF_ROLE_LABELS[user?.staffRole] || 'Staff'} · your assigned queues and store pulse.`}
         actions={
-          <div className="segmented">
-            {RANGES.map((d) => (
-              <button key={d} className={d === days ? 'active' : ''} onClick={() => setDays(d)}>
-                {d === 365 ? '12M' : `${d}D`}
-              </button>
-            ))}
-          </div>
+          showAnalytics ? (
+            <div className="segmented">
+              {RANGES.map((d) => (
+                <button key={d} className={d === days ? 'active' : ''} onClick={() => setDays(d)}>
+                  {d === 365 ? '12M' : `${d}D`}
+                </button>
+              ))}
+            </div>
+          ) : null
         }
       />
 
-      <div className="stats">
-        <StatCard label="Revenue" value={formatPrice(summary.revenue)} hint={`Last ${days} days, excl. cancelled`} icon={Banknote} tone="blue" />
-        <StatCard label="Orders" value={summary.orders} hint={`Avg. ${formatPrice(summary.avgOrderValue)}`} icon={ShoppingCart} tone="dark" />
-        <StatCard label="Customers" value={summary.customers} hint={`+${summary.newCustomers} new`} icon={Users} tone="green" />
-        <StatCard label="Active products" value={summary.products} hint={`${lowStock.length} low on stock`} icon={Package} tone="amber" />
-      </div>
+      {queueCards.length > 0 && (
+        <div className="stats">
+          {queueCards.map((c) => (
+            <Link key={c.label} to={c.to} className="stat-link">
+              <StatCard label={c.label} value={c.value ?? 0} hint="Assigned to you (or all if you have view-all)" icon={c.icon} tone={c.tone} />
+            </Link>
+          ))}
+        </div>
+      )}
 
-      <div className="grid-2-1">
-        <section className="panel">
-          <div className="panel-head">
-            <h3><TrendingUp size={18} /> Revenue</h3>
-          </div>
-          {daily.some((d) => d.revenue > 0) ? (
-            <div className="chart">
-              <ResponsiveContainer width="100%" height={280}>
-                <AreaChart data={daily} margin={{ left: 0, right: 8, top: 8 }}>
-                  <defs>
-                    <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#1f6feb" stopOpacity={0.28} />
-                      <stop offset="100%" stopColor="#1f6feb" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#eef1f6" vertical={false} />
-                  <XAxis dataKey="_id" tickFormatter={(d) => d.slice(5)} tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                  <YAxis tickFormatter={formatCompact} tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={70} />
-                  <Tooltip formatter={(v) => formatPrice(v)} labelFormatter={(l) => formatDate(l)} contentStyle={{ borderRadius: 12, border: '1px solid #e6eaf1' }} />
-                  <Area type="monotone" dataKey="revenue" stroke="#1f6feb" strokeWidth={2.5} fill="url(#rev)" />
-                </AreaChart>
-              </ResponsiveContainer>
+      {(can('orders.assign') || can('moderation.assign') || can('vendors.assign')) && (
+        <div className="queue-unassigned">
+          {can('orders.assign') && (
+            <Link to="/orders">Unassigned orders: <strong>{queues?.unassignedOrders ?? 0}</strong></Link>
+          )}
+          {can('moderation.assign') && (
+            <Link to="/moderation">Unassigned products: <strong>{queues?.unassignedProducts ?? 0}</strong></Link>
+          )}
+          {can('vendors.assign') && (
+            <Link to="/vendors">Unassigned vendors: <strong>{queues?.unassignedVendors ?? 0}</strong></Link>
+          )}
+        </div>
+      )}
+
+      {showAnalytics && (
+        <div className="stats">
+          <StatCard label="Revenue" value={formatPrice(summary.revenue)} hint={`Last ${days} days, excl. cancelled`} icon={Banknote} tone="blue" />
+          <StatCard label="Orders" value={summary.orders} hint={summary.avgOrderValue != null ? `Avg. ${formatPrice(summary.avgOrderValue)}` : undefined} icon={ShoppingCart} tone="dark" />
+          {summary.customers != null && (
+            <StatCard label="Customers" value={summary.customers} hint={`+${summary.newCustomers} new`} icon={Users} tone="green" />
+          )}
+          <StatCard label="Active products" value={summary.products} hint={`${lowStock.length} low on stock`} icon={Package} tone="amber" />
+        </div>
+      )}
+
+      {showAnalytics && (
+        <div className="grid-2-1">
+          <section className="panel">
+            <div className="panel-head">
+              <h3><TrendingUp size={18} /> Revenue</h3>
             </div>
-          ) : (
-            <Empty icon={TrendingUp} title="No sales yet in this period" text="Revenue will appear here as orders come in." />
-          )}
-        </section>
-
-        <section className="panel">
-          <div className="panel-head"><h3>Order pipeline</h3></div>
-          <div className="pipeline">
-            {ORDER_STATUSES.map((s) => (
-              <div key={s} className="pipeline-row">
-                <Status value={s} />
-                <div className="bar"><i className={`fill-${s}`} style={{ width: `${((byStatus[s] || 0) / totalOrders) * 100}%` }} /></div>
-                <strong>{byStatus[s] || 0}</strong>
+            {daily.some((d) => d.revenue > 0) ? (
+              <div className="chart">
+                <ResponsiveContainer width="100%" height={280}>
+                  <AreaChart data={daily} margin={{ left: 0, right: 8, top: 8 }}>
+                    <defs>
+                      <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#1f6feb" stopOpacity={0.28} />
+                        <stop offset="100%" stopColor="#1f6feb" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#eef1f6" vertical={false} />
+                    <XAxis dataKey="_id" tickFormatter={(d) => d.slice(5)} tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                    <YAxis tickFormatter={formatCompact} tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={70} />
+                    <Tooltip formatter={(v) => formatPrice(v)} labelFormatter={(l) => formatDate(l)} contentStyle={{ borderRadius: 12, border: '1px solid #e6eaf1' }} />
+                    <Area type="monotone" dataKey="revenue" stroke="#1f6feb" strokeWidth={2.5} fill="url(#rev)" />
+                  </AreaChart>
+                </ResponsiveContainer>
               </div>
-            ))}
-          </div>
-        </section>
-      </div>
+            ) : (
+              <Empty icon={TrendingUp} title="No sales yet in this period" text="Revenue will appear here as orders come in." />
+            )}
+          </section>
+
+          <section className="panel">
+            <div className="panel-head"><h3>Order pipeline</h3></div>
+            <div className="pipeline">
+              {ORDER_STATUSES.map((s) => (
+                <div key={s} className="pipeline-row">
+                  <Status value={s} />
+                  <div className="bar"><i className={`fill-${s}`} style={{ width: `${((byStatus[s] || 0) / totalOrders) * 100}%` }} /></div>
+                  <strong>{byStatus[s] || 0}</strong>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
 
       <div className="grid-2-1">
-        <section className="panel">
-          <div className="panel-head">
-            <h3>Recent orders</h3>
-            <Link to="/orders" className="link">View all <ArrowRight size={14} /></Link>
-          </div>
-          {recentOrders.length ? (
-            <table className="table">
-              <thead>
-                <tr><th>Order</th><th>Customer</th><th>Date</th><th>Status</th><th className="right">Total</th></tr>
-              </thead>
-              <tbody>
-                {recentOrders.map((o) => (
-                  <tr key={o._id}>
-                    <td><Link to={`/orders/${o._id}`} className="strong-link">{o.orderNumber}</Link></td>
-                    <td>{o.customer?.name || o.shippingAddress.fullName}</td>
-                    <td className="muted">{formatDate(o.createdAt)}</td>
-                    <td><Status value={o.status} /></td>
-                    <td className="right strong">{formatPrice(o.total)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <Empty icon={ShoppingCart} title="No orders yet" />
-          )}
-        </section>
+        {can('orders.view') && (
+          <section className="panel">
+            <div className="panel-head">
+              <h3>Recent orders</h3>
+              <Link to="/orders" className="link">View all <ArrowRight size={14} /></Link>
+            </div>
+            {recentOrders?.length ? (
+              <table className="table">
+                <thead>
+                  <tr><th>Order</th><th>Customer</th><th>Date</th><th>Status</th><th className="right">Total</th></tr>
+                </thead>
+                <tbody>
+                  {recentOrders.map((o) => (
+                    <tr key={o._id}>
+                      <td><Link to={`/orders/${o._id}`} className="strong-link">{o.orderNumber}</Link></td>
+                      <td>{o.customer?.name || o.shippingAddress?.fullName}</td>
+                      <td className="muted">{formatDate(o.createdAt)}</td>
+                      <td><Status value={o.status} /></td>
+                      <td className="right strong">{formatPrice(o.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <Empty icon={ShoppingCart} title="No orders in your queue" />
+            )}
+          </section>
+        )}
 
         <div className="stack">
           {combos?.units > 0 && (
@@ -126,26 +175,30 @@ export default function Dashboard() {
               </div>
             </Link>
           )}
-          <section className="panel">
-            <div className="panel-head"><h3>Top sellers</h3></div>
-            {topProducts.length ? topProducts.map((p) => (
-              <div key={p._id} className="mini-row">
-                <img src={p.image || FALLBACK_IMG} alt="" />
-                <div><strong>{p.name}</strong><span>{p.kind === 'combo' ? 'Combo · ' : ''}{p.units} sold</span></div>
-                <b>{formatCompact(p.revenue)}</b>
-              </div>
-            )) : <p className="muted small">No sales in this period.</p>}
-          </section>
-          <section className="panel">
-            <div className="panel-head"><h3><AlertTriangle size={17} className="amber" /> Low stock</h3></div>
-            {lowStock.length ? lowStock.map((p) => (
-              <Link key={p._id} to={`/products/${p._id}`} className="mini-row">
-                <img src={p.images?.[0] || FALLBACK_IMG} alt="" />
-                <div><strong>{p.name}</strong><span>{p.sku || 'No SKU'}</span></div>
-                <span className={`pill ${p.stock === 0 ? 'pill-red' : 'pill-amber'}`}>{p.stock} left</span>
-              </Link>
-            )) : <p className="muted small">All products are well stocked.</p>}
-          </section>
+          {showAnalytics && (
+            <section className="panel">
+              <div className="panel-head"><h3>Top sellers</h3></div>
+              {topProducts.length ? topProducts.map((p) => (
+                <div key={p._id} className="mini-row">
+                  <img src={p.image || FALLBACK_IMG} alt="" />
+                  <div><strong>{p.name}</strong><span>{p.kind === 'combo' ? 'Combo · ' : ''}{p.units} sold</span></div>
+                  <b>{formatCompact(p.revenue)}</b>
+                </div>
+              )) : <p className="muted small">No sales in this period.</p>}
+            </section>
+          )}
+          {can('products.view') && (
+            <section className="panel">
+              <div className="panel-head"><h3><AlertTriangle size={17} className="amber" /> Low stock</h3></div>
+              {lowStock.length ? lowStock.map((p) => (
+                <Link key={p._id} to={`/products/${p._id}`} className="mini-row">
+                  <img src={p.images?.[0] || FALLBACK_IMG} alt="" />
+                  <div><strong>{p.name}</strong><span>{p.sku || 'No SKU'}</span></div>
+                  <span className={`pill ${p.stock === 0 ? 'pill-red' : 'pill-amber'}`}>{p.stock} left</span>
+                </Link>
+              )) : <p className="muted small">All products are well stocked.</p>}
+            </section>
+          )}
         </div>
       </div>
     </>

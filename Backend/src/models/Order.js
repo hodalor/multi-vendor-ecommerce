@@ -132,6 +132,10 @@ const orderSchema = new mongoose.Schema(
     slaDeadlineAt: Date,
     disputeStatus: { type: String, enum: DISPUTE_STATUSES, default: 'none' },
     disputeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Dispute' },
+    /** Ops staff assignee (OR queue) */
+    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+    assignedAt: Date,
+    assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }
 );

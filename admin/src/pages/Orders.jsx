@@ -3,10 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { Search, ShoppingCart, Bell } from 'lucide-react';
 import { api, formatDate, formatPrice, ORDER_STATUSES, PAYMENT_LABELS } from '../lib/api';
 import { PageHeader, Status, Empty, Pagination, Modal } from '../components/ui';
+import AssignSelect from '../components/AssignSelect';
+import { useAuth } from '../context/AuthContext';
 
 export default function Orders() {
   const navigate = useNavigate();
-  const [filters, setFilters] = useState({ status: '', paymentStatus: '', q: '', delayed: '', page: 1 });
+  const { can } = useAuth();
+  const canAssign = can('orders.assign') || can('orders.view_all');
+  const [filters, setFilters] = useState({ status: '', paymentStatus: '', q: '', delayed: '', assigned: '', page: 1 });
   const [q, setQ] = useState('');
   const [data, setData] = useState(null);
   const [remindOrder, setRemindOrder] = useState(null);
@@ -70,17 +74,34 @@ export default function Orders() {
             <option value="released">Released</option>
             <option value="refunded">Refunded</option>
           </select>
+          {can('orders.view_all') && (
+            <select value={filters.assigned} onChange={(e) => setFilters({ ...filters, assigned: e.target.value, page: 1 })}>
+              <option value="">All assignees</option>
+              <option value="me">Assigned to me</option>
+              <option value="unassigned">Unassigned</option>
+            </select>
+          )}
         </div>
 
         {!data ? (
           <div className="skeleton tall" />
         ) : data.orders.length === 0 ? (
-          <Empty icon={ShoppingCart} title="No orders match" text="Orders placed on web and mobile will appear here." />
+          <Empty icon={ShoppingCart} title="No orders match" text="Orders assigned to you will appear here." />
         ) : (
           <div className="table-wrap">
             <table className="table">
               <thead>
-                <tr><th>Order</th><th>Customer</th><th>Vendor</th><th>Date</th><th>Payment</th><th>Status</th><th className="right">Total</th><th /></tr>
+                <tr>
+                  <th>Order</th>
+                  <th>Customer</th>
+                  <th>Vendor</th>
+                  <th>Date</th>
+                  <th>Payment</th>
+                  <th>Status</th>
+                  <th>Assignee</th>
+                  <th className="right">Total</th>
+                  <th />
+                </tr>
               </thead>
               <tbody>
                 {data.orders.map((o) => (
@@ -100,6 +121,19 @@ export default function Orders() {
                       <span className="sub">{PAYMENT_LABELS[o.paymentMethod]}</span>
                     </td>
                     <td><Status value={o.status} /></td>
+                    <td>
+                      {canAssign ? (
+                        <AssignSelect
+                          value={o.assignedTo}
+                          onAssign={async (assignedTo) => {
+                            await api(`/admin/orders/${o._id}/assign`, { method: 'POST', body: { assignedTo } });
+                            setFilters((f) => ({ ...f }));
+                          }}
+                        />
+                      ) : (
+                        <span className="muted">{o.assignedTo?.name || '—'}</span>
+                      )}
+                    </td>
                     <td className="right strong">{formatPrice(o.total)}</td>
                     <td className="right">
                       {o.primaryVendor && ['pending', 'confirmed', 'processing'].includes(o.status) && (
