@@ -16,6 +16,7 @@ export function Rating({ value = 0, count }) {
 
 export default function ProductCard({ product }) {
   const { add } = useCart();
+  const variable = product.productType === 'variable';
   const out = product.stock <= 0;
   const low = !out && product.stock <= (product.lowStockThreshold ?? 5);
   const vendor = product.vendor;
@@ -32,6 +33,7 @@ export default function ProductCard({ product }) {
         <div className="pcard-tags">
           {product.isBoosted && <span className="tag tag-boosted">Boosted</span>}
           {product.discountPercent > 0 && <span className="tag tag-deal">-{product.discountPercent}%</span>}
+          {variable && <span className="tag">Options</span>}
           {product.condition && product.condition !== 'new' && <span className="tag">{product.condition}</span>}
         </div>
       </Link>
@@ -48,17 +50,23 @@ export default function ProductCard({ product }) {
         )}
         <div className="pcard-foot">
           <div className="price">
-            <strong>{formatPrice(product.price)}</strong>
+            <strong>{formatPrice(product.price)}{variable ? '+' : ''}</strong>
             {product.compareAtPrice > product.price && <s>{formatPrice(product.compareAtPrice)}</s>}
           </div>
-          <button
-            className="pcard-add"
-            disabled={out}
-            onClick={() => add(product)}
-            aria-label={`Add ${product.name} to cart`}
-          >
-            <ShoppingBag size={17} />
-          </button>
+          {variable ? (
+            <Link to={`/p/${product.slug}`} className="pcard-add" aria-label={`Choose options for ${product.name}`}>
+              <ShoppingBag size={17} />
+            </Link>
+          ) : (
+            <button
+              className="pcard-add"
+              disabled={out}
+              onClick={() => add(product)}
+              aria-label={`Add ${product.name} to cart`}
+            >
+              <ShoppingBag size={17} />
+            </button>
+          )}
         </div>
         {out ? (
           <span className="stock-note out">Out of stock</span>

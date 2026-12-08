@@ -17,12 +17,81 @@ class Category {
       );
 }
 
+class ProductAttributeOption {
+  final String label, value;
+  final String? color;
+  ProductAttributeOption({required this.label, required this.value, this.color});
+  factory ProductAttributeOption.fromJson(Map<String, dynamic> j) => ProductAttributeOption(
+        label: '${j['label'] ?? j['value'] ?? ''}',
+        value: '${j['value'] ?? j['label'] ?? ''}',
+        color: (j['color'] as String?)?.isNotEmpty == true ? j['color'] : null,
+      );
+}
+
+class ProductAttribute {
+  final String name;
+  final bool variation;
+  final List<ProductAttributeOption> options;
+  ProductAttribute({required this.name, this.variation = true, this.options = const []});
+  factory ProductAttribute.fromJson(Map<String, dynamic> j) => ProductAttribute(
+        name: '${j['name'] ?? ''}',
+        variation: j['variation'] != false,
+        options: ((j['options'] ?? []) as List).map((o) => ProductAttributeOption.fromJson(Map<String, dynamic>.from(o as Map))).toList(),
+      );
+}
+
+class ProductVariation {
+  final String id;
+  final String? sku, image;
+  final Map<String, String> attributes;
+  final double price;
+  final double? compareAtPrice;
+  final int stock;
+  final bool enabled;
+
+  ProductVariation({
+    required this.id,
+    required this.price,
+    this.sku,
+    this.image,
+    this.attributes = const {},
+    this.compareAtPrice,
+    this.stock = 0,
+    this.enabled = true,
+  });
+
+  String get label => attributes.entries.map((e) => '${e.key}: ${e.value}').join(' · ');
+
+  factory ProductVariation.fromJson(Map<String, dynamic> j) {
+    final raw = j['attributes'];
+    final attrs = <String, String>{};
+    if (raw is Map) {
+      raw.forEach((k, v) {
+        if (v != null) attrs['$k'] = '$v';
+      });
+    }
+    return ProductVariation(
+      id: '${j['_id'] ?? ''}',
+      sku: j['sku']?.toString(),
+      image: (j['image'] as String?)?.isNotEmpty == true ? j['image'] : null,
+      attributes: attrs,
+      price: _num(j['price']),
+      compareAtPrice: j['compareAtPrice'] == null ? null : _num(j['compareAtPrice']),
+      stock: j['stock'] ?? 0,
+      enabled: j['enabled'] != false,
+    );
+  }
+}
+
 class Product {
   final String id, name, slug, description;
+  final String productType;
   final String? brand, categoryName, categorySlug, warranty, condition;
   final String? vendorName, vendorSlug, vendorBadge;
   final List<String> images, highlights;
   final List<MapEntry<String, String>> specs;
+  final List<ProductAttribute> attributes;
+  final List<ProductVariation> variations;
   final double price, rating;
   final double? compareAtPrice;
   final int stock, lowStockThreshold, reviewCount, soldCount, discountPercent;
@@ -34,6 +103,7 @@ class Product {
     required this.slug,
     required this.description,
     required this.price,
+    this.productType = 'simple',
     this.brand,
     this.categoryName,
     this.categorySlug,
@@ -45,6 +115,8 @@ class Product {
     this.images = const [],
     this.highlights = const [],
     this.specs = const [],
+    this.attributes = const [],
+    this.variations = const [],
     this.compareAtPrice,
     this.rating = 0,
     this.stock = 0,
@@ -57,8 +129,21 @@ class Product {
   });
 
   String? get image => images.isNotEmpty ? images.first : null;
+  bool get isVariable => productType == 'variable';
   bool get inStock => stock > 0;
   bool get lowStock => inStock && stock <= lowStockThreshold;
+
+  ProductVariation? matchVariation(Map<String, String> selected) {
+    final needed = attributes.where((a) => a.variation && a.options.isNotEmpty).toList();
+    if (needed.isEmpty) return null;
+    if (!needed.every((a) => selected[a.name]?.isNotEmpty == true)) return null;
+    for (final v in variations) {
+      if (!v.enabled) continue;
+      final ok = needed.every((a) => v.attributes[a.name] == selected[a.name]);
+      if (ok) return v;
+    }
+    return null;
+  }
 
   factory Product.fromJson(Map<String, dynamic> j) {
     final cat = j['category'];
@@ -68,6 +153,7 @@ class Product {
       name: j['name'],
       slug: j['slug'] ?? '',
       description: j['description'] ?? '',
+      productType: j['productType'] == 'variable' ? 'variable' : 'simple',
       brand: j['brand'],
       categoryName: cat is Map ? cat['name'] : null,
       categorySlug: cat is Map ? cat['slug'] : null,
@@ -79,6 +165,13 @@ class Product {
       images: List<String>.from(j['images'] ?? []),
       highlights: List<String>.from(j['highlights'] ?? []),
       specs: ((j['specs'] ?? []) as List).map((s) => MapEntry<String, String>(s['key'] ?? '', s['value'] ?? '')).toList(),
+      attributes: ((j['attributes'] ?? []) as List)
+          .map((a) => ProductAttribute.fromJson(Map<String, dynamic>.from(a as Map)))
+          .where((a) => a.name.isNotEmpty)
+          .toList(),
+      variations: ((j['variations'] ?? []) as List)
+          .map((v) => ProductVariation.fromJson(Map<String, dynamic>.from(v as Map)))
+          .toList(),
       price: _num(j['price']),
       compareAtPrice: j['compareAtPrice'] == null ? null : _num(j['compareAtPrice']),
       rating: _num(j['rating']),
@@ -131,7 +224,7 @@ class CartItem {
   final String name;
   final double price;
   final double? compareAtPrice;
-  final String? image, brand, slug, refId;
+  final String? image, brand, slug, refId, productId, variationId;
   final int stock;
   final List<Map<String, dynamic>> components;
   int quantity;
@@ -148,21 +241,30 @@ class CartItem {
     this.brand,
     this.slug,
     this.refId,
+    this.productId,
+    this.variationId,
     this.components = const [],
   });
 
-  factory CartItem.fromProduct(Product p, int quantity) => CartItem(
-        id: p.id,
-        type: 'product',
-        name: p.name,
-        price: p.price,
-        compareAtPrice: p.compareAtPrice,
-        image: p.image,
-        brand: p.brand,
-        slug: p.slug,
-        stock: p.stock < 1 ? 1 : p.stock,
-        quantity: quantity,
-      );
+  factory CartItem.fromProduct(Product p, int quantity, {ProductVariation? variation}) {
+    final v = variation;
+    final lineId = v != null ? '${p.id}:${v.id}' : p.id;
+    final label = v?.label;
+    return CartItem(
+      id: lineId,
+      productId: p.id,
+      variationId: v?.id,
+      type: 'product',
+      name: label == null || label.isEmpty ? p.name : '${p.name} ($label)',
+      price: v?.price ?? p.price,
+      compareAtPrice: v?.compareAtPrice ?? p.compareAtPrice,
+      image: v?.image ?? p.image,
+      brand: p.brand,
+      slug: p.slug,
+      stock: (v?.stock ?? p.stock) < 1 ? 1 : (v?.stock ?? p.stock),
+      quantity: quantity,
+    );
+  }
 
   factory CartItem.fromCombo(Combo c, int quantity) => CartItem(
         id: 'combo:${c.id}',
@@ -183,13 +285,19 @@ class CartItem {
             .toList(),
       );
 
-  Map<String, dynamic> toOrderLine() =>
-      type == 'combo' ? {'combo': refId, 'quantity': quantity} : {'product': id, 'quantity': quantity};
+  Map<String, dynamic> toOrderLine() {
+    if (type == 'combo') return {'combo': refId, 'quantity': quantity};
+    final line = <String, dynamic>{'product': productId ?? id.split(':').first, 'quantity': quantity};
+    if (variationId != null && variationId!.isNotEmpty) line['variation'] = variationId;
+    return line;
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'type': type,
         'refId': refId,
+        'productId': productId,
+        'variationId': variationId,
         'name': name,
         'price': price,
         'compareAtPrice': compareAtPrice,
@@ -226,6 +334,8 @@ class CartItem {
       return CartItem(
         id: j['id'] ?? j['_id'],
         type: 'product',
+        productId: j['productId'] ?? (j['id'] is String && (j['id'] as String).contains(':') ? (j['id'] as String).split(':').first : j['id'] ?? j['_id']),
+        variationId: j['variationId'],
         name: j['name'] ?? '',
         price: _num(j['price']),
         compareAtPrice: j['compareAtPrice'] == null ? null : _num(j['compareAtPrice']),

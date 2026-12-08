@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Check, ChevronRight, Heart, Minus, Plus, RotateCcw, ShieldCheck, ShoppingBag, Truck, Zap } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { formatPrice, FALLBACK_IMG } from '../lib/format';
+import { findMatchingVariation } from '../lib/productVariants';
 import ProductCard, { Rating } from '../components/ProductCard';
 
 export default function ProductDetail() {
@@ -19,6 +20,7 @@ export default function ProductDetail() {
   const [qty, setQty] = useState(1);
   const [tab, setTab] = useState('overview');
   const [saved, setSaved] = useState(false);
+  const [selected, setSelected] = useState({});
 
   const toggleWish = async () => {
     if (!user) {
@@ -43,13 +45,33 @@ export default function ProductDetail() {
     setError('');
     setActive(0);
     setQty(1);
+    setSelected({});
     api(`/products/${slug}`)
       .then((d) => {
         setProduct(d.product);
         setRelated(d.related);
+        const attrs = (d.product.attributes || []).filter((a) => a.variation !== false);
+        const initial = {};
+        for (const a of attrs) {
+          const firstInStock = (a.options || []).find((o) =>
+            (d.product.variations || []).some(
+              (v) =>
+                v.enabled !== false &&
+                v.stock > 0 &&
+                String((v.attributes || {})[a.name]) === String(o.value || o.label)
+            )
+          );
+          if (firstInStock) initial[a.name] = firstInStock.value || firstInStock.label;
+        }
+        setSelected(initial);
       })
       .catch((e) => setError(e.message));
   }, [slug]);
+
+  const variation = useMemo(
+    () => (product ? findMatchingVariation(product, selected) : null),
+    [product, selected]
+  );
 
   if (error) {
     return (
@@ -61,8 +83,29 @@ export default function ProductDetail() {
   }
   if (!product) return <div className="container pdp-skeleton"><div className="skeleton" /><div className="skeleton" /></div>;
 
-  const images = product.images?.length ? product.images : [FALLBACK_IMG];
-  const out = product.stock <= 0;
+  const isVariable = product.productType === 'variable';
+  const variationAttrs = (product.attributes || []).filter((a) => a.variation !== false && a.options?.length);
+  const displayPrice = variation ? variation.price : product.price;
+  const displayCompare = variation?.compareAtPrice ?? product.compareAtPrice;
+  const stock = variation ? variation.stock : product.stock;
+  const images = (() => {
+    const base = product.images?.length ? [...product.images] : [];
+    if (variation?.image && !base.includes(variation.image)) base.unshift(variation.image);
+    return base.length ? base : [FALLBACK_IMG];
+  })();
+  const out = isVariable ? !variation || stock <= 0 : stock <= 0;
+  const needsOptions = isVariable && variationAttrs.some((a) => !selected[a.name]);
+
+  const addToCart = () => {
+    if (isVariable) {
+      if (!variation) {
+        alert('Please select all options');
+        return false;
+      }
+      return add(product, qty, variation);
+    }
+    return add(product, qty);
+  };
 
   return (
     <div className="container pdp">
@@ -110,11 +153,11 @@ export default function ProductDetail() {
           )}
 
           <div className="pdp-price">
-            <strong>{formatPrice(product.price)}</strong>
-            {product.compareAtPrice > product.price && (
+            <strong>{formatPrice(displayPrice)}{isVariable && !variation ? '+' : ''}</strong>
+            {displayCompare > displayPrice && (
               <>
-                <s>{formatPrice(product.compareAtPrice)}</s>
-                <span className="save">Save {formatPrice(product.compareAtPrice - product.price)}</span>
+                <s>{formatPrice(displayCompare)}</s>
+                <span className="save">Save {formatPrice(displayCompare - displayPrice)}</span>
               </>
             )}
           </div>
@@ -127,26 +170,65 @@ export default function ProductDetail() {
             </ul>
           )}
 
-          <div className={`stock ${out ? 'out' : product.stock <= product.lowStockThreshold ? 'low' : ''}`}>
+          {isVariable && variationAttrs.map((attr) => (
+            <div key={attr.name} className="pdp-attr">
+              <div className="pdp-attr-label">
+                <strong>{attr.name}</strong>
+                {selected[attr.name] && <span className="muted">{selected[attr.name]}</span>}
+              </div>
+              <div className="pdp-attr-options">
+                {(attr.options || []).map((opt) => {
+                  const value = opt.value || opt.label;
+                  const activeOpt = selected[attr.name] === value;
+                  const isColor = /color/i.test(attr.name) && opt.color;
+                  const available = (product.variations || []).some((v) => {
+                    if (v.enabled === false || v.stock <= 0) return false;
+                    const attrs = { ...selected, [attr.name]: value };
+                    return Object.entries(attrs).every(([k, val]) => !val || String((v.attributes || {})[k]) === String(val));
+                  });
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`pdp-opt ${activeOpt ? 'active' : ''} ${!available ? 'disabled' : ''} ${isColor ? 'swatch' : ''}`}
+                      style={isColor ? { '--swatch': opt.color } : undefined}
+                      disabled={!available && !activeOpt}
+                      onClick={() => setSelected((s) => ({ ...s, [attr.name]: value }))}
+                      title={opt.label}
+                    >
+                      {isColor ? <span className="swatch-dot" /> : opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          <div className={`stock ${out ? 'out' : stock <= product.lowStockThreshold ? 'low' : ''}`}>
             <span className="dot" />
-            {out ? 'Out of stock' : product.stock <= product.lowStockThreshold ? `Hurry, only ${product.stock} left` : 'In stock, ready to ship'}
+            {needsOptions
+              ? 'Select options'
+              : out
+                ? 'Out of stock'
+                : stock <= product.lowStockThreshold
+                  ? `Hurry, only ${stock} left`
+                  : 'In stock, ready to ship'}
           </div>
 
           <div className="buy-row">
             <div className="qty">
               <button onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={qty <= 1} aria-label="Decrease"><Minus size={16} /></button>
               <span>{qty}</span>
-              <button onClick={() => setQty((q) => Math.min(product.stock, q + 1))} disabled={qty >= product.stock} aria-label="Increase"><Plus size={16} /></button>
+              <button onClick={() => setQty((q) => Math.min(Math.max(stock, 1), q + 1))} disabled={qty >= stock} aria-label="Increase"><Plus size={16} /></button>
             </div>
-            <button className="btn btn-dark btn-lg grow" disabled={out} onClick={() => add(product, qty)}>
+            <button className="btn btn-dark btn-lg grow" disabled={out || needsOptions} onClick={addToCart}>
               <ShoppingBag size={18} /> Add to cart
             </button>
             <button
               className="btn btn-primary btn-lg grow"
-              disabled={out}
+              disabled={out || needsOptions}
               onClick={() => {
-                add(product, qty);
-                navigate('/cart');
+                if (addToCart()) navigate('/cart');
               }}
             >
               Buy now

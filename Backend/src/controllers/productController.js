@@ -3,6 +3,12 @@ import Category from '../models/Category.js';
 import { ApiError, paginate } from '../utils/ApiError.js';
 import { getSettings } from '../services/settings.js';
 import { expireBoosts } from './boostController.js';
+import {
+  normalizeAttributes,
+  normalizeVariations,
+  syncVariableAggregates,
+  findVariation,
+} from '../utils/productVariants.js';
 
 const SORTS = {
   newest: { createdAt: -1 },
@@ -27,6 +33,30 @@ function normalizeSpecs(raw) {
     }))
     .filter((s) => s.key && s.value)
     .slice(0, 50);
+}
+
+function applyVariantFields(payload) {
+  const type = payload.productType === 'variable' ? 'variable' : 'simple';
+  payload.productType = type;
+  if (type === 'simple') {
+    payload.attributes = [];
+    payload.variations = [];
+    return payload;
+  }
+  payload.attributes = normalizeAttributes(payload.attributes);
+  payload.variations = normalizeVariations(payload.variations, payload.attributes);
+  if (!payload.variations.length) {
+    throw ApiError.badRequest('Variable products need at least one variation with a price');
+  }
+  const enabled = payload.variations.filter((v) => v.enabled !== false);
+  if (!enabled.length) throw ApiError.badRequest('Enable at least one variation');
+  payload.stock = enabled.reduce((s, v) => s + (Number(v.stock) || 0), 0);
+  payload.price = Math.min(...enabled.map((v) => Number(v.price)));
+  const compares = enabled
+    .map((v) => Number(v.compareAtPrice))
+    .filter((n) => Number.isFinite(n) && n > payload.price);
+  payload.compareAtPrice = compares.length ? Math.max(...compares) : null;
+  return payload;
 }
 
 export async function listProducts(req, res) {
@@ -63,7 +93,12 @@ export async function listProducts(req, res) {
   if (flash === 'true') filter.isFlashDeal = true;
   if (boosted === 'true') filter.isBoosted = true;
   if (vendor) filter.vendor = vendor;
-  if (inStock === 'true') filter.stock = { $gt: 0 };
+  if (inStock === 'true') {
+    filter.$or = [
+      { productType: { $ne: 'variable' }, stock: { $gt: 0 } },
+      { productType: 'variable', variations: { $elemMatch: { enabled: { $ne: false }, stock: { $gt: 0 } } } },
+    ];
+  }
   if (minPrice || maxPrice) {
     filter.price = {};
     if (minPrice) filter.price.$gte = Number(minPrice);
@@ -96,7 +131,13 @@ export async function listProducts(req, res) {
       const term = String(q || '').trim();
       const rx = new RegExp(escapeRegex(term), 'i');
       delete filter.$text;
-      filter.$or = [{ name: rx }, { brand: rx }, { tags: rx }, { sku: rx }, { description: rx }];
+      const textOr = [{ name: rx }, { brand: rx }, { tags: rx }, { sku: rx }, { description: rx }];
+      if (filter.$or) {
+        filter.$and = [...(filter.$and || []), { $or: filter.$or }, { $or: textOr }];
+        delete filter.$or;
+      } else {
+        filter.$or = textOr;
+      }
       result = await run(filter, SORTS[sort] || SORTS.boosted);
     } else {
       throw new Error('Product list query failed');
@@ -159,6 +200,7 @@ export async function createProduct(req, res) {
       ? payload.highlights.map((h) => String(h || '').trim()).filter(Boolean).slice(0, 20)
       : [];
   }
+  applyVariantFields(payload);
 
   // Admin creating on behalf of a vendor — vendor assignment is required
   if (req.user.role === 'admin' && !req.vendor) {
@@ -230,10 +272,34 @@ export async function updateProduct(req, res) {
       : [];
   }
 
+  if (
+    updates.productType !== undefined ||
+    updates.attributes !== undefined ||
+    updates.variations !== undefined
+  ) {
+    const draft = {
+      productType: updates.productType ?? product.productType ?? 'simple',
+      attributes: updates.attributes !== undefined ? updates.attributes : product.attributes,
+      variations: updates.variations !== undefined ? updates.variations : product.variations,
+      price: updates.price ?? product.price,
+      stock: updates.stock ?? product.stock,
+      compareAtPrice: updates.compareAtPrice ?? product.compareAtPrice,
+    };
+    applyVariantFields(draft);
+    updates.productType = draft.productType;
+    updates.attributes = draft.attributes;
+    updates.variations = draft.variations;
+    updates.price = draft.price;
+    updates.stock = draft.stock;
+    updates.compareAtPrice = draft.compareAtPrice;
+  }
+
   if (!isAdmin && req.vendor) {
     const settings = await getSettings();
     if (settings.marketplace.requireProductApproval && product.status === 'active') {
-      const sensitive = ['name', 'description', 'images', 'price', 'category', 'specs'].some((k) => updates[k] !== undefined);
+      const sensitive = ['name', 'description', 'images', 'price', 'category', 'specs', 'attributes', 'variations', 'productType'].some(
+        (k) => updates[k] !== undefined
+      );
       if (sensitive) updates.status = 'pending_approval';
     }
   }
@@ -247,6 +313,15 @@ export async function updateProduct(req, res) {
     product.highlights = updates.highlights;
     product.markModified('highlights');
   }
+  if (updates.attributes !== undefined) {
+    product.attributes = updates.attributes;
+    product.markModified('attributes');
+  }
+  if (updates.variations !== undefined) {
+    product.variations = updates.variations;
+    product.markModified('variations');
+  }
+  if (product.productType === 'variable') syncVariableAggregates(product);
   await product.save();
   res.json({ product });
 }
@@ -266,12 +341,23 @@ export async function adjustStock(req, res) {
   if (!Number.isFinite(delta) || delta === 0) throw ApiError.badRequest('delta must be a non-zero number');
 
   const owned = req.user.role === 'admin' ? {} : { vendor: req.vendor._id };
-  const product = await Product.findOneAndUpdate(
-    { _id: req.params.id, ...owned, ...(delta < 0 && { stock: { $gte: -delta } }) },
-    { $inc: { stock: delta } },
-    { returnDocument: 'after' }
-  );
+  const product = await Product.findOne({ _id: req.params.id, ...owned });
   if (!product) throw ApiError.badRequest('Product not found or insufficient stock');
+
+  if (req.body.variationId && product.productType === 'variable') {
+    const v = findVariation(product, req.body.variationId);
+    if (!v) throw ApiError.badRequest('Variation not found');
+    if (delta < 0 && v.stock < -delta) throw ApiError.badRequest('Insufficient variation stock');
+    v.stock = Math.max(0, (Number(v.stock) || 0) + delta);
+    syncVariableAggregates(product);
+    product.markModified('variations');
+    await product.save();
+    return res.json({ product });
+  }
+
+  if (delta < 0 && product.stock < -delta) throw ApiError.badRequest('Product not found or insufficient stock');
+  product.stock = Math.max(0, (Number(product.stock) || 0) + delta);
+  await product.save();
   res.json({ product });
 }
 

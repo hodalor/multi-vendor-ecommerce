@@ -22,6 +22,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   String? _error;
   int _qty = 1;
   int _image = 0;
+  final Map<String, String> _selected = {};
 
   @override
   void initState() {
@@ -31,6 +32,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       setState(() {
         _p = r.product;
         _related = r.related;
+        _selected.clear();
+        for (final a in r.product.attributes.where((a) => a.variation && a.options.isNotEmpty)) {
+          ProductAttributeOption? pick;
+          for (final o in a.options) {
+            final ok = r.product.variations.any((v) => v.enabled && v.stock > 0 && v.attributes[a.name] == o.value);
+            if (ok) { pick = o; break; }
+          }
+          pick ??= a.options.first;
+          _selected[a.name] = pick.value;
+        }
       });
     }).catchError((e) {
       if (mounted) setState(() => _error = e.toString());
@@ -115,27 +126,56 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ]),
                   ],
                   const SizedBox(height: 16),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.end,
-                    spacing: 10,
-                    children: [
-                      Text(formatPrice(p.price), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
-                      if (p.compareAtPrice != null && p.compareAtPrice! > p.price) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(formatPrice(p.compareAtPrice),
-                              style: const TextStyle(color: AppColors.text3, decoration: TextDecoration.lineThrough, fontSize: 15)),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Pill('Save ${formatPrice(p.compareAtPrice! - p.price)}',
-                              bg: const Color(0xFFE7F8EE), fg: const Color(0xFF0E7A3D)),
-                        ),
+                  Builder(builder: (_) {
+                    final v = p.isVariable ? p.matchVariation(_selected) : null;
+                    final price = v?.price ?? p.price;
+                    final compare = v?.compareAtPrice ?? p.compareAtPrice;
+                    return Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.end,
+                      spacing: 10,
+                      children: [
+                        Text(formatPrice(price), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+                        if (compare != null && compare > price) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(formatPrice(compare),
+                                style: const TextStyle(color: AppColors.text3, decoration: TextDecoration.lineThrough, fontSize: 15)),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Pill('Save ${formatPrice(compare - price)}',
+                                bg: const Color(0xFFE7F8EE), fg: const Color(0xFF0E7A3D)),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
+                    );
+                  }),
                   const SizedBox(height: 14),
-                  _StockLine(p),
+                  if (p.isVariable) ...[
+                    for (final attr in p.attributes.where((a) => a.variation && a.options.isNotEmpty)) ...[
+                      Text(attr.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final opt in attr.options)
+                            ChoiceChip(
+                              label: Text(opt.label),
+                              selected: _selected[attr.name] == opt.value,
+                              onSelected: (_) => setState(() => _selected[attr.name] = opt.value),
+                              selectedColor: AppColors.brand.withValues(alpha: 0.15),
+                              labelStyle: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: _selected[attr.name] == opt.value ? AppColors.brand : AppColors.text,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  ],
+                  _StockLine(p, variation: p.isVariable ? p.matchVariation(_selected) : null),
                   if (p.highlights.isNotEmpty) ...[
                     const SizedBox(height: 20),
                     for (final h in p.highlights)
@@ -198,6 +238,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       bottomNavigationBar: _BuyBar(
         product: p,
         qty: _qty,
+        variation: p.isVariable ? p.matchVariation(_selected) : null,
         onQty: (q) => setState(() => _qty = q),
       ),
     );
@@ -216,13 +257,17 @@ class _CircleBack extends StatelessWidget {
 
 class _StockLine extends StatelessWidget {
   final Product p;
-  const _StockLine(this.p);
+  final ProductVariation? variation;
+  const _StockLine(this.p, {this.variation});
   @override
   Widget build(BuildContext context) {
-    final (color, text) = !p.inStock
-        ? (AppColors.danger, 'Out of stock')
-        : p.lowStock
-            ? (AppColors.warning, 'Hurry, only ${p.stock} left')
+    final stock = variation?.stock ?? p.stock;
+    final inStock = p.isVariable ? (variation != null && stock > 0) : p.inStock;
+    final low = inStock && stock <= p.lowStockThreshold;
+    final (color, text) = !inStock
+        ? (AppColors.danger, p.isVariable && variation == null ? 'Select options' : 'Out of stock')
+        : low
+            ? (AppColors.warning, 'Hurry, only $stock left')
             : (AppColors.success, 'In stock, ready to ship');
     return Row(children: [
       Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
@@ -265,12 +310,15 @@ class _Assurance extends StatelessWidget {
 class _BuyBar extends StatelessWidget {
   final Product product;
   final int qty;
+  final ProductVariation? variation;
   final ValueChanged<int> onQty;
-  const _BuyBar({required this.product, required this.qty, required this.onQty});
+  const _BuyBar({required this.product, required this.qty, required this.onQty, this.variation});
 
   @override
   Widget build(BuildContext context) {
     final p = product;
+    final stock = variation?.stock ?? p.stock;
+    final canBuy = p.isVariable ? (variation != null && stock > 0) : p.inStock;
     return Container(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.of(context).padding.bottom),
       decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: AppColors.line))),
@@ -282,23 +330,23 @@ class _BuyBar extends StatelessWidget {
             child: Row(children: [
               IconButton(onPressed: qty > 1 ? () => onQty(qty - 1) : null, icon: const Icon(Icons.remove_rounded, size: 18)),
               Text('$qty', style: const TextStyle(fontWeight: FontWeight.w800)),
-              IconButton(onPressed: qty < p.stock ? () => onQty(qty + 1) : null, icon: const Icon(Icons.add_rounded, size: 18)),
+              IconButton(onPressed: canBuy && qty < stock ? () => onQty(qty + 1) : null, icon: const Icon(Icons.add_rounded, size: 18)),
             ]),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: FilledButton(
               style: FilledButton.styleFrom(backgroundColor: AppColors.ink),
-              onPressed: p.inStock
+              onPressed: canBuy
                   ? () {
-                      context.read<CartState>().add(p, qty);
+                      context.read<CartState>().add(p, qty, variation);
                       showAddedSnack(context, p.name);
                     }
                   : null,
-              child: Text(p.inStock ? 'Add to cart' : 'Out of stock'),
+              child: Text(canBuy ? 'Add to cart' : (p.isVariable && variation == null ? 'Select options' : 'Out of stock')),
             ),
           ),
-          if (p.inStock) ...[
+          if (canBuy) ...[
             const SizedBox(width: 10),
             IconButton.filled(
               style: IconButton.styleFrom(
@@ -307,7 +355,7 @@ class _BuyBar extends StatelessWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
               onPressed: () {
-                context.read<CartState>().add(p, qty);
+                context.read<CartState>().add(p, qty, variation);
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen(standalone: true)));
               },
               icon: const Icon(Icons.flash_on_rounded, color: Colors.white),

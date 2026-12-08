@@ -84,8 +84,9 @@ class CartState extends ChangeNotifier {
     await prefs.setString(_key, jsonEncode(items.map((i) => i.toJson()).toList()));
   }
 
-  void add(Product p, [int qty = 1]) {
-    final entry = CartItem.fromProduct(p, qty);
+  void add(Product p, [int qty = 1, ProductVariation? variation]) {
+    if (p.isVariable && variation == null) return;
+    final entry = CartItem.fromProduct(p, qty, variation: variation);
     final existing = items.where((i) => i.id == entry.id).firstOrNull;
     if (existing != null) {
       existing.quantity = (existing.quantity + qty).clamp(1, entry.stock);

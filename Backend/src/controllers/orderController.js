@@ -13,48 +13,99 @@ import {
 } from '../services/inventory.js';
 import { isOnlineMethod, startPayment, verifyAndApply } from '../services/payments/index.js';
 import { holdEscrowForOrder, releaseEscrowForOrder, splitLine } from '../services/escrow.js';
+import { findVariation, variationLabel } from '../utils/productVariants.js';
 
 const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 async function buildItems(lines, settings) {
   if (!Array.isArray(lines) || lines.length === 0) throw ApiError.badRequest('Your cart is empty');
 
-  const productQty = new Map();
+  /** key = productId or productId:variationId */
+  const productLines = new Map();
   const comboQty = new Map();
   for (const line of lines) {
     const qty = Math.max(1, parseInt(line.quantity, 10) || 1);
-    if (line.combo) comboQty.set(String(line.combo), (comboQty.get(String(line.combo)) || 0) + qty);
-    else if (line.product) productQty.set(String(line.product), (productQty.get(String(line.product)) || 0) + qty);
+    if (line.combo) {
+      comboQty.set(String(line.combo), (comboQty.get(String(line.combo)) || 0) + qty);
+    } else if (line.product) {
+      const key = line.variation ? `${line.product}:${line.variation}` : String(line.product);
+      productLines.set(key, {
+        productId: String(line.product),
+        variationId: line.variation ? String(line.variation) : null,
+        quantity: (productLines.get(key)?.quantity || 0) + qty,
+      });
+    }
   }
 
-  const products = await Product.find({ _id: { $in: [...productQty.keys()] }, status: 'active' });
-  if (products.length !== productQty.size) throw ApiError.badRequest('A product in your cart is no longer available');
+  const productIds = [...new Set([...productLines.values()].map((l) => l.productId))];
+  const products = await Product.find({ _id: { $in: productIds }, status: 'active' });
+  if (products.length !== productIds.length) throw ApiError.badRequest('A product in your cart is no longer available');
+  const byId = new Map(products.map((p) => [String(p._id), p]));
 
   const combos = await Combo.find({ _id: { $in: [...comboQty.keys()] } })
     .populate('promotion')
     .populate('items.product');
   if (combos.length !== comboQty.size) throw ApiError.badRequest('A combo in your cart is no longer available');
 
-  const items = products.map((p) => {
-    const quantity = productQty.get(String(p._id));
-    const lineTotal = p.price * quantity;
+  const items = [];
+  for (const line of productLines.values()) {
+    const p = byId.get(line.productId);
+    if (!p) throw ApiError.badRequest('A product in your cart is no longer available');
+
+    let price = p.price;
+    let costPrice = p.costPrice || 0;
+    let image = p.images?.[0];
+    let name = p.name;
+    let variationId;
+    let variationAttrs;
+    let varLabel = '';
+
+    if (p.productType === 'variable') {
+      if (!line.variationId) throw ApiError.badRequest(`Choose options for "${p.name}"`);
+      const v = findVariation(p, line.variationId);
+      if (!v || v.enabled === false) throw ApiError.badRequest(`"${p.name}" variation is unavailable`);
+      if (v.stock < line.quantity) {
+        throw ApiError.badRequest(
+          v.stock === 0 ? `"${p.name}" is out of stock` : `Only ${v.stock} left of "${p.name}"`
+        );
+      }
+      price = v.price;
+      costPrice = v.costPrice || 0;
+      image = v.image || image;
+      variationId = v._id;
+      variationAttrs = v.attributes instanceof Map ? Object.fromEntries(v.attributes) : { ...(v.attributes || {}) };
+      varLabel = variationLabel(variationAttrs);
+      name = varLabel ? `${p.name} (${varLabel})` : p.name;
+    } else if (line.variationId) {
+      throw ApiError.badRequest(`"${p.name}" does not have variations`);
+    } else if (p.stock < line.quantity) {
+      throw ApiError.badRequest(
+        p.stock === 0 ? `"${p.name}" is out of stock` : `Only ${p.stock} left of "${p.name}"`
+      );
+    }
+
+    const quantity = line.quantity;
+    const lineTotal = price * quantity;
     const split = splitLine(lineTotal, settings);
-    return {
+    items.push({
       kind: 'product',
       product: p._id,
       vendor: p.vendor || undefined,
-      name: p.name,
-      image: p.images?.[0],
-      price: p.price,
-      costPrice: p.costPrice || 0,
+      variationId,
+      variationLabel: varLabel || undefined,
+      variationAttributes: variationAttrs,
+      name,
+      image,
+      price,
+      costPrice,
       quantity,
       lineTotal,
       commissionRate: split.commissionRate,
       commissionAmount: split.commissionAmount,
       vendorEarns: split.vendorEarns,
       escrowStatus: 'none',
-    };
-  });
+    });
+  }
 
   for (const combo of combos) {
     const d = describeCombo(combo);

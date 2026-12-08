@@ -4,11 +4,18 @@ import { ArrowLeft, Check, Plus, Trash2, X } from 'lucide-react';
 import { api, formatPrice } from '../lib/api';
 import { PageHeader, Status } from '../components/ui';
 import ImageUploader from '../components/ImageUploader';
+import {
+  generateVariationMatrix,
+  optionsToInput,
+  parseOptionsInput,
+  variationLabel,
+} from '../lib/productVariants';
 
 const EMPTY = {
+  productType: 'simple',
   name: '', brand: '', sku: '', category: '', vendor: '', description: '', price: '', compareAtPrice: '', costPrice: '',
   stock: 0, lowStockThreshold: 5, condition: 'new', warranty: '', status: 'active', isFeatured: false,
-  isFlashDeal: false, images: [], highlights: [], specs: [], tags: [],
+  isFlashDeal: false, images: [], highlights: [], specs: [], tags: [], attributes: [], variations: [],
 };
 
 export default function ProductForm() {
@@ -39,16 +46,41 @@ export default function ProductForm() {
         setForm({
           ...EMPTY,
           ...product,
+          productType: product.productType === 'variable' ? 'variable' : 'simple',
           category: product.category?._id || product.category,
           vendor: vendorId,
           compareAtPrice: product.compareAtPrice ?? '',
           specs: Array.isArray(product.specs) ? product.specs.map((s) => ({ key: s.key || '', value: s.value || '' })) : [],
           highlights: Array.isArray(product.highlights) ? product.highlights : [],
+          attributes: Array.isArray(product.attributes)
+            ? product.attributes.map((a) => ({
+                name: a.name || '',
+                options: a.options || [],
+                optionsText: optionsToInput(a.options),
+                variation: a.variation !== false,
+                visible: a.visible !== false,
+              }))
+            : [],
+          variations: Array.isArray(product.variations)
+            ? product.variations.map((v) => ({
+                _id: v._id,
+                sku: v.sku || '',
+                attributes: v.attributes || {},
+                price: v.price ?? '',
+                compareAtPrice: v.compareAtPrice ?? '',
+                costPrice: v.costPrice ?? '',
+                stock: v.stock ?? 0,
+                image: v.image || '',
+                enabled: v.enabled !== false,
+              }))
+            : [],
         });
         setVendorInfo(product.vendor && typeof product.vendor === 'object' ? product.vendor : null);
       });
     }
   }, [id, isEdit]);
+
+  const isVariable = form.productType === 'variable';
 
   const reviewProduct = async (decision) => {
     const rejectionReason =
@@ -76,6 +108,51 @@ export default function ProductForm() {
     setHighlight('');
   };
 
+  const addAttribute = () =>
+    setForm({
+      ...form,
+      attributes: [...(form.attributes || []), { name: '', optionsText: '', options: [], variation: true, visible: true }],
+    });
+
+  const setAttribute = (i, patch) =>
+    setForm({
+      ...form,
+      attributes: form.attributes.map((a, j) => {
+        if (j !== i) return a;
+        const next = { ...a, ...patch };
+        if (patch.optionsText !== undefined) next.options = parseOptionsInput(patch.optionsText);
+        return next;
+      }),
+    });
+
+  const setOptionColor = (attrIndex, optIndex, color) =>
+    setForm({
+      ...form,
+      attributes: form.attributes.map((a, i) => {
+        if (i !== attrIndex) return a;
+        return { ...a, options: a.options.map((o, j) => (j === optIndex ? { ...o, color } : o)) };
+      }),
+    });
+
+  const generateVars = () => {
+    const attrs = (form.attributes || [])
+      .filter((a) => a.name?.trim() && (a.options?.length || a.optionsText))
+      .map((a) => ({
+        name: a.name.trim(),
+        options: a.options?.length ? a.options : parseOptionsInput(a.optionsText),
+        variation: a.variation !== false,
+        visible: a.visible !== false,
+      }));
+    setForm({
+      ...form,
+      attributes: attrs.map((a) => ({ ...a, optionsText: optionsToInput(a.options) })),
+      variations: generateVariationMatrix(attrs, form.variations),
+    });
+  };
+
+  const setVariation = (i, field, value) =>
+    setForm({ ...form, variations: form.variations.map((v, j) => (j === i ? { ...v, [field]: value } : v)) });
+
   const submit = async (e) => {
     e.preventDefault();
     setError('');
@@ -84,17 +161,51 @@ export default function ProductForm() {
       return;
     }
     setSaving(true);
+    const attributes = (form.attributes || [])
+      .filter((a) => a.name?.trim() && (a.options?.length || a.optionsText))
+      .map((a) => ({
+        name: a.name.trim(),
+        options: a.options?.length ? a.options : parseOptionsInput(a.optionsText),
+        variation: a.variation !== false,
+        visible: a.visible !== false,
+      }));
+
     const payload = {
       ...form,
       vendor: form.vendor,
-      price: Number(form.price),
-      costPrice: Number(form.costPrice) || 0,
-      compareAtPrice: form.compareAtPrice === '' || form.compareAtPrice === null ? null : Number(form.compareAtPrice),
-      stock: Number(form.stock),
+      productType: form.productType === 'variable' ? 'variable' : 'simple',
       lowStockThreshold: Number(form.lowStockThreshold),
       specs: form.specs.filter((s) => s.key && s.value),
       sku: form.sku || undefined,
     };
+
+    if (payload.productType === 'variable') {
+      payload.attributes = attributes;
+      payload.variations = (form.variations || []).map((v) => ({
+        _id: v._id,
+        sku: v.sku,
+        attributes: v.attributes,
+        price: Number(v.price),
+        compareAtPrice: v.compareAtPrice === '' || v.compareAtPrice == null ? null : Number(v.compareAtPrice),
+        costPrice: Number(v.costPrice) || 0,
+        stock: Number(v.stock) || 0,
+        image: v.image || '',
+        enabled: v.enabled !== false,
+      }));
+      const enabled = payload.variations.filter((v) => v.enabled);
+      payload.price = enabled.length ? Math.min(...enabled.map((v) => v.price)) : 0;
+      payload.stock = enabled.reduce((s, v) => s + (v.stock || 0), 0);
+      payload.costPrice = 0;
+      payload.compareAtPrice = null;
+    } else {
+      payload.price = Number(form.price);
+      payload.costPrice = Number(form.costPrice) || 0;
+      payload.compareAtPrice = form.compareAtPrice === '' || form.compareAtPrice === null ? null : Number(form.compareAtPrice);
+      payload.stock = Number(form.stock);
+      payload.attributes = [];
+      payload.variations = [];
+    }
+
     ['_id', 'id', 'slug', 'createdAt', 'updatedAt', '__v', 'discountPercent', 'inStock', 'soldCount', 'rating', 'reviewCount', 'approvedAt', 'approvedBy', 'boostEndsAt', 'rejectionReason'].forEach((k) => delete payload[k]);
     try {
       if (isEdit) await api(`/admin/products/${id}`, { method: 'PATCH', body: payload });
@@ -139,11 +250,29 @@ export default function ProductForm() {
       <div className="form-layout">
         <div className="stack">
           <section className="panel">
+            <h3>Product data</h3>
+            <label className="field">
+              <span>Product type</span>
+              <select value={form.productType} onChange={set('productType')}>
+                <option value="simple">Simple product — one price &amp; stock</option>
+                <option value="variable">Variable product — attributes &amp; variations</option>
+              </select>
+            </label>
+            <p className="muted small">
+              {isVariable
+                ? 'WooCommerce-style: define Color/Size attributes, generate variations, set price/stock per combination.'
+                : 'Standard single SKU listing. Specs below are display-only.'}
+            </p>
+          </section>
+
+          <section className="panel">
             <h3>Basic information</h3>
             <label className="field"><span>Product name</span><input required value={form.name} onChange={set('name')} placeholder="e.g. iPhone 15 Pro Max 256GB" /></label>
             <div className="form-row">
               <label className="field"><span>Brand</span><input value={form.brand} onChange={set('brand')} placeholder="Apple" /></label>
-              <label className="field"><span>SKU</span><input value={form.sku || ''} onChange={set('sku')} placeholder="NB-IP15PM-256" /></label>
+              {!isVariable && (
+                <label className="field"><span>SKU</span><input value={form.sku || ''} onChange={set('sku')} placeholder="NB-IP15PM-256" /></label>
+              )}
             </div>
             <label className="field"><span>Description</span><textarea rows={5} value={form.description} onChange={set('description')} /></label>
             <div className="field">
@@ -171,12 +300,71 @@ export default function ProductForm() {
             />
           </section>
 
+          {isVariable && (
+            <section className="panel">
+              <div className="panel-head">
+                <h3>Attributes</h3>
+                <button type="button" className="btn btn-outline btn-sm" onClick={addAttribute}><Plus size={15} /> Add attribute</button>
+              </div>
+              <p className="muted small">Used for variations (Color, Size…). Comma-separate options.</p>
+              {(form.attributes || []).map((a, i) => (
+                <div key={i} className="attr-block" style={{ marginBottom: 12 }}>
+                  <div className="form-row">
+                    <label className="field"><span>Name</span><input value={a.name} onChange={(e) => setAttribute(i, { name: e.target.value })} placeholder="Color" /></label>
+                    <label className="field"><span>Options</span>
+                      <input
+                        value={a.optionsText ?? optionsToInput(a.options)}
+                        onChange={(e) => setAttribute(i, { optionsText: e.target.value })}
+                        placeholder="Red, Blue, Black"
+                      />
+                    </label>
+                    <button type="button" className="icon-btn danger" onClick={() => setForm({ ...form, attributes: form.attributes.filter((_, j) => j !== i) })}><Trash2 size={16} /></button>
+                  </div>
+                  {/color/i.test(a.name) && (a.options || []).map((o, j) => (
+                    <label key={j} className="field" style={{ display: 'inline-flex', gap: 8, alignItems: 'center', marginRight: 12 }}>
+                      <span>{o.label}</span>
+                      <input type="color" value={o.color || '#cccccc'} onChange={(e) => setOptionColor(i, j, e.target.value)} />
+                    </label>
+                  ))}
+                </div>
+              ))}
+              <button type="button" className="btn btn-outline" onClick={generateVars}>Generate variations</button>
+            </section>
+          )}
+
+          {isVariable && (
+            <section className="panel">
+              <h3>Variations ({(form.variations || []).length})</h3>
+              {(form.variations || []).length === 0 && <p className="muted small">Generate from attributes, then set price &amp; stock.</p>}
+              {(form.variations || []).map((v, i) => (
+                <div key={i} className="variation-row" style={{ borderTop: '1px solid var(--line, #eee)', paddingTop: 12, marginTop: 12 }}>
+                  <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 8 }}>
+                    <label className="toggle"><input type="checkbox" checked={v.enabled !== false} onChange={(e) => setVariation(i, 'enabled', e.target.checked)} /><span>Enabled</span></label>
+                    <strong>{variationLabel(v.attributes) || `Variation ${i + 1}`}</strong>
+                  </div>
+                  <div className="form-row">
+                    <label className="field"><span>Price</span><input required type="number" min="0" step="0.01" value={v.price} onChange={(e) => setVariation(i, 'price', e.target.value)} /></label>
+                    <label className="field"><span>Stock</span><input type="number" min="0" value={v.stock} onChange={(e) => setVariation(i, 'stock', e.target.value)} /></label>
+                    <label className="field"><span>SKU</span><input value={v.sku} onChange={(e) => setVariation(i, 'sku', e.target.value)} /></label>
+                    <label className="field"><span>Cost</span><input type="number" min="0" step="0.01" value={v.costPrice} onChange={(e) => setVariation(i, 'costPrice', e.target.value)} /></label>
+                  </div>
+                  <ImageUploader
+                    folder="products"
+                    value={v.image ? [v.image] : []}
+                    onChange={(imgs) => setVariation(i, 'image', imgs[0] || '')}
+                    hint="Optional variation image"
+                  />
+                </div>
+              ))}
+            </section>
+          )}
+
           <section className="panel">
             <div className="panel-head">
               <h3>Specifications</h3>
               <button type="button" className="btn btn-outline btn-sm" onClick={() => setForm({ ...form, specs: [...form.specs, { key: '', value: '' }] })}><Plus size={15} /> Add row</button>
             </div>
-            {form.specs.length === 0 && <p className="muted small">e.g. Storage → 256GB, Display → 6.7" OLED</p>}
+            {form.specs.length === 0 && <p className="muted small">Display-only (e.g. Storage → 256GB). Buying options use Attributes above.</p>}
             {form.specs.map((s, i) => (
               <div key={i} className="spec-row">
                 <input placeholder="Label" value={s.key} onChange={(e) => setForm({ ...form, specs: form.specs.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)) })} />
@@ -226,26 +414,35 @@ export default function ProductForm() {
             <label className="toggle"><input type="checkbox" checked={form.isFlashDeal} onChange={set('isFlashDeal')} /><span>Include in flash deals</span></label>
           </section>
 
-          <section className="panel">
-            <h3>Pricing</h3>
-            <label className="field"><span>Selling price (GH₵)</span><input required type="number" min="0" step="0.01" value={form.price} onChange={set('price')} /></label>
-            <label className="field"><span>Compare-at price <em>(was)</em></span><input type="number" min="0" step="0.01" value={form.compareAtPrice} onChange={set('compareAtPrice')} /></label>
-            <label className="field"><span>Cost price <em>(private)</em></span><input type="number" min="0" step="0.01" value={form.costPrice} onChange={set('costPrice')} /></label>
-            {margin !== null && (
-              <div className="margin">
-                <span>Profit per unit</span>
-                <strong>{formatPrice(form.price - form.costPrice)}</strong>
-                <span className={margin >= 0 ? 'green' : 'red'}>{margin.toFixed(1)}% margin</span>
-              </div>
-            )}
-          </section>
+          {!isVariable && (
+            <section className="panel">
+              <h3>Pricing</h3>
+              <label className="field"><span>Selling price (GH₵)</span><input required type="number" min="0" step="0.01" value={form.price} onChange={set('price')} /></label>
+              <label className="field"><span>Compare-at price <em>(was)</em></span><input type="number" min="0" step="0.01" value={form.compareAtPrice} onChange={set('compareAtPrice')} /></label>
+              <label className="field"><span>Cost price <em>(private)</em></span><input type="number" min="0" step="0.01" value={form.costPrice} onChange={set('costPrice')} /></label>
+              {margin !== null && (
+                <div className="margin">
+                  <span>Profit per unit</span>
+                  <strong>{formatPrice(form.price - form.costPrice)}</strong>
+                  <span className={margin >= 0 ? 'green' : 'red'}>{margin.toFixed(1)}% margin</span>
+                </div>
+              )}
+            </section>
+          )}
 
           <section className="panel">
             <h3>Inventory</h3>
-            <div className="form-row">
-              <label className="field"><span>Stock</span><input type="number" min="0" value={form.stock} onChange={set('stock')} /></label>
+            {isVariable ? (
+              <p className="muted small">Stock is managed per variation. Parent stock shows the total of enabled variations.</p>
+            ) : (
+              <div className="form-row">
+                <label className="field"><span>Stock</span><input type="number" min="0" value={form.stock} onChange={set('stock')} /></label>
+                <label className="field"><span>Low stock alert</span><input type="number" min="0" value={form.lowStockThreshold} onChange={set('lowStockThreshold')} /></label>
+              </div>
+            )}
+            {isVariable && (
               <label className="field"><span>Low stock alert</span><input type="number" min="0" value={form.lowStockThreshold} onChange={set('lowStockThreshold')} /></label>
-            </div>
+            )}
             <label className="field">
               <span>Condition</span>
               <select value={form.condition} onChange={set('condition')}>

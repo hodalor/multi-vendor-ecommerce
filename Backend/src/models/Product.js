@@ -3,13 +3,50 @@ import slugify from 'slugify';
 
 const specSchema = new mongoose.Schema({ key: String, value: String }, { _id: false });
 
+const attrOptionSchema = new mongoose.Schema(
+  {
+    label: { type: String, required: true, trim: true },
+    value: { type: String, required: true, trim: true },
+    /** Optional hex for color swatches, e.g. #E11D48 */
+    color: { type: String, trim: true, default: '' },
+  },
+  { _id: false }
+);
+
+const attributeSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    slug: { type: String, trim: true },
+    options: [attrOptionSchema],
+    visible: { type: Boolean, default: true },
+    /** When true, used to generate purchasable variations */
+    variation: { type: Boolean, default: true },
+  },
+  { _id: false }
+);
+
+const variationSchema = new mongoose.Schema({
+  sku: { type: String, trim: true, default: '' },
+  /** Attribute name → option value, e.g. { Color: 'Red', Size: 'M' } */
+  attributes: { type: mongoose.Schema.Types.Mixed, default: {} },
+  price: { type: Number, required: true, min: 0 },
+  compareAtPrice: { type: Number, min: 0 },
+  costPrice: { type: Number, min: 0, default: 0 },
+  stock: { type: Number, default: 0, min: 0 },
+  image: { type: String, default: '' },
+  enabled: { type: Boolean, default: true },
+});
+
 export const PRODUCT_STATUSES = ['draft', 'pending_approval', 'active', 'rejected', 'archived'];
+export const PRODUCT_TYPES = ['simple', 'variable'];
 
 const productSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     slug: { type: String, unique: true, index: true },
     sku: { type: String, unique: true, sparse: true, trim: true },
+    /** simple = one price/stock; variable = attributes + variation matrix */
+    productType: { type: String, enum: PRODUCT_TYPES, default: 'simple', index: true },
     brand: { type: String, trim: true },
     category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category', required: true },
     vendor: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor', index: true },
@@ -17,10 +54,14 @@ const productSchema = new mongoose.Schema(
     description: { type: String, default: '' },
     highlights: [String],
     specs: [specSchema],
+    attributes: [attributeSchema],
+    variations: [variationSchema],
     images: [String],
+    /** For variable products: min enabled variation price (synced on save) */
     price: { type: Number, required: true, min: 0 },
     compareAtPrice: { type: Number, min: 0 },
     costPrice: { type: Number, min: 0, default: 0 },
+    /** For variable products: sum of enabled variation stocks (synced on save) */
     stock: { type: Number, default: 0, min: 0 },
     lowStockThreshold: { type: Number, default: 5 },
     condition: { type: String, enum: ['new', 'refurbished', 'used'], default: 'new' },
@@ -62,6 +103,9 @@ productSchema.virtual('discountPercent').get(function () {
 });
 
 productSchema.virtual('inStock').get(function () {
+  if (this.productType === 'variable') {
+    return (this.variations || []).some((v) => v.enabled !== false && v.stock > 0);
+  }
   return this.stock > 0;
 });
 
@@ -69,6 +113,10 @@ productSchema.pre('validate', function () {
   if (this.isModified('name') || !this.slug) {
     const suffix = Math.random().toString(36).slice(2, 7);
     this.slug = `${slugify(this.name, { lower: true, strict: true })}-${suffix}`;
+  }
+  if (this.productType === 'simple') {
+    this.attributes = [];
+    this.variations = [];
   }
 });
 

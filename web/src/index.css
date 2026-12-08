@@ -433,6 +433,25 @@ p { margin: 0; line-height: 1.6; }
 .pdp-price { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 18px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .pdp-price strong { font-size: 36px; font-weight: 800; letter-spacing: -0.03em; }
 .pdp-price s { color: var(--text-3); font-size: 18px; }
+.pdp-attr { margin: 14px 0; }
+.pdp-attr-label { display: flex; gap: 10px; align-items: baseline; margin-bottom: 8px; font-size: 14px; }
+.pdp-attr-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.pdp-opt {
+  min-width: 42px; height: 40px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 10px;
+  background: #fff; font: inherit; font-weight: 600; cursor: pointer;
+}
+.pdp-opt.active { border-color: var(--brand); color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+.pdp-opt.disabled { opacity: 0.35; text-decoration: line-through; cursor: not-allowed; }
+.pdp-opt.swatch { width: 36px; height: 36px; min-width: 36px; padding: 0; border-radius: 999px; display: grid; place-items: center; }
+.pdp-opt.swatch .swatch-dot { width: 26px; height: 26px; border-radius: 999px; background: var(--swatch, #ccc); border: 1px solid rgba(0,0,0,.08); }
+.product-type-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.variant-editor .attr-block { padding: 10px 0; border-top: 1px dashed var(--line); }
+.variation-row { padding: 12px 0; border-top: 1px solid var(--line); }
+.variation-label { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.toggle-inline { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 600; }
+.var-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.swatch-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+.swatch-edit { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
 .save { padding: 5px 10px; border-radius: 99px; background: #e7f8ee; color: #0e7a3d; font-size: 13px; font-weight: 700; }
 .highlights { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
 .highlights li { display: flex; gap: 10px; align-items: center; font-size: 15px; }

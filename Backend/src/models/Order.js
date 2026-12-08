@@ -35,6 +35,10 @@ const orderItemSchema = new mongoose.Schema(
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
     combo: { type: mongoose.Schema.Types.ObjectId, ref: 'Combo' },
     vendor: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor' },
+    /** Selected variation for variable products */
+    variationId: { type: mongoose.Schema.Types.ObjectId },
+    variationLabel: String,
+    variationAttributes: { type: mongoose.Schema.Types.Mixed },
     name: String,
     image: String,
     price: Number,

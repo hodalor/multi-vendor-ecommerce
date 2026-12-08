@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { variationLabel } from '../lib/productVariants';
 
 const CartContext = createContext(null);
 const KEY = 'novabuy_cart';
@@ -13,7 +14,9 @@ const load = () => {
 
 /** API order line for a cart item. Combo items are keyed `combo:<id>` so they never collide with products. */
 export const toOrderLine = (i) =>
-  i.type === 'combo' ? { combo: i.refId, quantity: i.quantity } : { product: i._id, quantity: i.quantity };
+  i.type === 'combo'
+    ? { combo: i.refId, quantity: i.quantity }
+    : { product: i.productId || i._id, quantity: i.quantity, ...(i.variationId ? { variation: i.variationId } : {}) };
 
 export function CartProvider({ children }) {
   const [items, setItems] = useState(load);
@@ -43,22 +46,39 @@ export function CartProvider({ children }) {
   }, []);
 
   const add = useCallback(
-    (product, quantity = 1) => {
+    (product, quantity = 1, variation = null) => {
+      if (product.productType === 'variable' && !variation) {
+        notify('Choose product options first');
+        return false;
+      }
+      const variationId = variation?._id ? String(variation._id) : null;
+      const attrs = variation?.attributes || {};
+      const label = variationLabel(attrs);
+      const lineId = variationId ? `${product._id}:${variationId}` : product._id;
+      const price = variation ? Number(variation.price) : product.price;
+      const stock = variation ? Number(variation.stock) : product.stock ?? 99;
+      const image = variation?.image || product.images?.[0];
+
       put(
         {
-          _id: product._id,
+          _id: lineId,
+          productId: product._id,
           type: 'product',
           slug: product.slug,
-          name: product.name,
-          price: product.price,
-          compareAtPrice: product.compareAtPrice,
-          image: product.images?.[0],
+          name: label ? `${product.name} (${label})` : product.name,
+          variationId,
+          variationLabel: label || undefined,
+          variationAttributes: attrs,
+          price,
+          compareAtPrice: variation?.compareAtPrice ?? product.compareAtPrice,
+          image,
           brand: product.brand,
-          stock: product.stock ?? 99,
+          stock,
         },
         quantity
       );
       notify(`${product.name} added to cart`);
+      return true;
     },
     [put, notify]
   );
