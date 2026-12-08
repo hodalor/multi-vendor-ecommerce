@@ -1,0 +1,700 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowDown, ArrowUp, Check, CheckCircle2, Copy, CreditCard, FileText, Image as ImageIcon, LayoutGrid, Plus, Smartphone,
+  Store, Trash2, TriangleAlert, Wallet, Zap, Store as MarketplaceIcon,
+} from 'lucide-react';
+import { api } from '../lib/api';
+import { PageHeader } from '../components/ui';
+import ImageUploader from '../components/ImageUploader';
+
+const TABS = [
+  { key: 'content', label: 'Content', icon: FileText },
+  { key: 'homepage', label: 'Homepage', icon: LayoutGrid },
+  { key: 'branding', label: 'Branding', icon: ImageIcon },
+  { key: 'store', label: 'Store & delivery', icon: Store },
+  { key: 'marketplace', label: 'Marketplace', icon: MarketplaceIcon },
+  { key: 'payments', label: 'Payments', icon: Wallet },
+  { key: 'apps', label: 'Apps & maintenance', icon: Smartphone },
+];
+
+const ANNOUNCEMENT_ICONS = [
+  ['truck', 'Delivery'], ['shield', 'Warranty'], ['phone', 'Phone'], ['gift', 'Gift'], ['tag', 'Offer'],
+  ['clock', 'Time'], ['sparkles', 'New'], ['map', 'Location'],
+];
+
+const ONLINE = ['mobile_money', 'card'];
+
+export default function Settings() {
+  const [tab, setTab] = useState('content');
+  const [saved, setSaved] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [integrations, setIntegrations] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = () => {
+    setLoading(true);
+    setLoadError(null);
+    api('/admin/settings')
+      .then((d) => {
+        setSaved(d.settings);
+        setDraft(structuredClone(d.settings));
+        setIntegrations(d.integrations || {});
+      })
+      .catch((err) => setLoadError(err.message || 'Could not load settings'))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const dirty = useMemo(() => saved && JSON.stringify(saved) !== JSON.stringify(draft), [saved, draft]);
+
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = (e) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  if (loading && !draft) return <div className="skeleton tall" style={{ minHeight: 320 }} />;
+  if (loadError && !draft) {
+    return (
+      <>
+        <PageHeader title="Settings" subtitle="Control what customers see on the website and mobile app, and how they pay." />
+        <div className="alert"><TriangleAlert size={16} /> {loadError}</div>
+        <button type="button" className="btn btn-primary" onClick={load}>Try again</button>
+      </>
+    );
+  }
+  if (!draft) return null;
+
+  const update = (section, value) => setDraft((d) => ({ ...d, [section]: value }));
+  const save = async () => {
+    setSaving(true);
+    setNotice(null);
+    try {
+      const { branding, content, store, apps, payments, marketplace } = draft;
+      const d = await api('/admin/settings', { method: 'PATCH', body: { branding, content, store, apps, payments, marketplace } });
+      setSaved(d.settings);
+      setDraft(structuredClone(d.settings));
+      setNotice({ type: 'ok', text: 'Saved. Changes are live on the website and app.' });
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <PageHeader title="Settings" subtitle="Control what customers see on the website and mobile app, and how they pay." />
+      <div className="tabs-bar">
+        {TABS.map(({ key, label, icon: Icon }) => (
+          <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>
+            <Icon size={16} /> {label}
+          </button>
+        ))}
+      </div>
+
+      {notice && <div className={notice.type === 'ok' ? 'alert ok' : 'alert'}>{notice.text}</div>}
+
+      <div className="settings-body">
+        {tab === 'content' && <ContentTab value={draft.content} onChange={(v) => update('content', v)} />}
+        {tab === 'homepage' && (
+          <HomepageTab
+            content={draft.content}
+            store={draft.store}
+            onContent={(v) => update('content', v)}
+            onStore={(v) => update('store', v)}
+          />
+        )}
+        {tab === 'branding' && <BrandingTab value={draft.branding} onChange={(v) => update('branding', v)} />}
+        {tab === 'store' && <StoreTab value={draft.store} onChange={(v) => update('store', v)} />}
+        {tab === 'marketplace' && (
+          <MarketplaceTab
+            value={draft.marketplace || {}}
+            onChange={(v) => update('marketplace', v)}
+          />
+        )}
+        {tab === 'payments' && (
+          <PaymentsTab value={draft.payments} onChange={(v) => update('payments', v)} integrations={integrations} />
+        )}
+        {tab === 'apps' && <AppsTab value={draft.apps} onChange={(v) => update('apps', v)} />}
+      </div>
+
+      <div className={`save-bar ${dirty ? 'show' : ''}`}>
+        <span>You have unsaved changes</span>
+        <button className="btn btn-outline btn-sm" onClick={() => setDraft(structuredClone(saved))} disabled={saving}>Discard</button>
+        <button className="btn btn-primary btn-sm" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
+      </div>
+    </>
+  );
+}
+
+// ---------- shared bits ----------
+
+function Field({ label, hint, children }) {
+  return (
+    <label className="field">
+      <span>{label}{hint && <em> {hint}</em>}</span>
+      {children}
+    </label>
+  );
+}
+
+const bind = (obj, onChange, key, transform = (v) => v) => ({
+  value: obj[key] ?? '',
+  onChange: (e) => onChange({ ...obj, [key]: transform(e.target.value) }),
+});
+
+function ListControls({ index, length, onMove, onRemove }) {
+  return (
+    <div className="list-controls">
+      <button type="button" className="icon-btn" disabled={index === 0} onClick={() => onMove(index, -1)} title="Move up"><ArrowUp size={15} /></button>
+      <button type="button" className="icon-btn" disabled={index === length - 1} onClick={() => onMove(index, 1)} title="Move down"><ArrowDown size={15} /></button>
+      <button type="button" className="icon-btn danger" onClick={() => onRemove(index)} title="Remove"><Trash2 size={15} /></button>
+    </div>
+  );
+}
+
+function useList(list, onChange) {
+  return {
+    set: (i, patch) => onChange(list.map((x, j) => (j === i ? { ...x, ...patch } : x))),
+    move: (i, dir) => {
+      const next = [...list];
+      [next[i], next[i + dir]] = [next[i + dir], next[i]];
+      onChange(next);
+    },
+    remove: (i) => onChange(list.filter((_, j) => j !== i)),
+    add: (item) => onChange([...list, item]),
+  };
+}
+
+// ---------- tabs ----------
+
+function ContentTab({ value, onChange }) {
+  const set = (k, v) => onChange({ ...value, [k]: v });
+  const ann = useList(value.announcements, (v) => set('announcements', v));
+  const faqs = useList(value.faqs, (v) => set('faqs', v));
+  const pages = useList(value.pages, (v) => set('pages', v));
+  const [openPage, setOpenPage] = useState(value.pages[0]?.slug);
+
+  return (
+    <div className="stack">
+      <section className="panel">
+        <div className="panel-head">
+          <div>
+            <h3>Header announcements</h3>
+            <p className="muted small">The thin bar at the very top of the website. Keep each one short.</p>
+          </div>
+          <button type="button" className="btn btn-outline btn-sm" disabled={value.announcements.length >= 5} onClick={() => ann.add({ icon: 'tag', text: '' })}>
+            <Plus size={15} /> Add
+          </button>
+        </div>
+        {value.announcements.map((a, i) => (
+          <div key={i} className="list-row">
+            <select value={a.icon} onChange={(e) => ann.set(i, { icon: e.target.value })}>
+              {ANNOUNCEMENT_ICONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+            <input value={a.text} maxLength={90} placeholder="e.g. Free delivery on orders above GH₵1,500" onChange={(e) => ann.set(i, { text: e.target.value })} />
+            <ListControls index={i} length={value.announcements.length} onMove={ann.move} onRemove={ann.remove} />
+          </div>
+        ))}
+        {value.announcements.length === 0 && <p className="muted small">No announcements. The top bar will be hidden.</p>}
+      </section>
+
+      <section className="panel">
+        <h3>Fallback hero text</h3>
+        <p className="muted small">Used when no carousel banners are uploaded. Manage banners, flash deals and card size on the Homepage tab.</p>
+        <div className="form-row">
+          <Field label="Small label above the title"><input {...bind(value.hero || {}, (v) => set('hero', v), 'eyebrow')} /></Field>
+          <Field label="Title"><input {...bind(value.hero || {}, (v) => set('hero', v), 'title')} /></Field>
+        </div>
+        <Field label="Highlighted line" hint="(shown in blue)"><input {...bind(value.hero || {}, (v) => set('hero', v), 'highlight')} /></Field>
+        <Field label="Subtitle"><textarea rows={3} {...bind(value.hero || {}, (v) => set('hero', v), 'subtitle')} /></Field>
+      </section>
+
+      <section className="panel">
+        <h3>Footer & contact information</h3>
+        <Field label="About the store"><textarea rows={3} {...bind(value.footer, (v) => set('footer', v), 'about')} /></Field>
+        <div className="form-row">
+          <Field label="Phone"><input {...bind(value.footer, (v) => set('footer', v), 'phone')} /></Field>
+          <Field label="Email"><input type="email" {...bind(value.footer, (v) => set('footer', v), 'email')} /></Field>
+        </div>
+        <div className="form-row">
+          <Field label="Address"><input {...bind(value.footer, (v) => set('footer', v), 'address')} /></Field>
+          <Field label="Opening hours"><input {...bind(value.footer, (v) => set('footer', v), 'hours')} /></Field>
+        </div>
+        <p className="field-label">Social links <em className="muted">(leave empty to hide)</em></p>
+        <div className="form-row">
+          <Field label="WhatsApp number"><input placeholder="233240000000" {...bind(value.footer, (v) => set('footer', v), 'whatsapp')} /></Field>
+          <Field label="Facebook URL"><input {...bind(value.footer, (v) => set('footer', v), 'facebook')} /></Field>
+        </div>
+        <div className="form-row three">
+          <Field label="Instagram URL"><input {...bind(value.footer, (v) => set('footer', v), 'instagram')} /></Field>
+          <Field label="TikTok URL"><input {...bind(value.footer, (v) => set('footer', v), 'tiktok')} /></Field>
+          <Field label="X (Twitter) URL"><input {...bind(value.footer, (v) => set('footer', v), 'x')} /></Field>
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <div>
+            <h3>Frequently asked questions</h3>
+            <p className="muted small">Shown on the Help page of the website and in the app.</p>
+          </div>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => faqs.add({ question: '', answer: '' })}><Plus size={15} /> Add question</button>
+        </div>
+        {value.faqs.map((f, i) => (
+          <div key={i} className="faq-edit">
+            <div className="faq-edit-head">
+              <input value={f.question} placeholder="Question" onChange={(e) => faqs.set(i, { question: e.target.value })} />
+              <ListControls index={i} length={value.faqs.length} onMove={faqs.move} onRemove={faqs.remove} />
+            </div>
+            <textarea rows={2} value={f.answer} placeholder="Answer" onChange={(e) => faqs.set(i, { answer: e.target.value })} />
+          </div>
+        ))}
+      </section>
+
+      <section className="panel">
+        <h3>Policies & terms</h3>
+        <p className="muted small">Plain text. Leave a blank line between paragraphs. Each page is linked in the footer.</p>
+        <div className="page-tabs">
+          {value.pages.map((p) => (
+            <button type="button" key={p.slug} className={openPage === p.slug ? 'active' : ''} onClick={() => setOpenPage(p.slug)}>{p.title || p.slug}</button>
+          ))}
+        </div>
+        {value.pages.map((p, i) =>
+          p.slug !== openPage ? null : (
+            <div key={p.slug}>
+              <Field label="Page title"><input value={p.title} onChange={(e) => pages.set(i, { title: e.target.value })} /></Field>
+              <Field label="Content" hint={`· /page/${p.slug}`}>
+                <textarea rows={14} value={p.body} onChange={(e) => pages.set(i, { body: e.target.value })} />
+              </Field>
+            </div>
+          )
+        )}
+      </section>
+    </div>
+  );
+}
+
+function HomepageTab({ content, store, onContent, onStore }) {
+  const carousel = content.heroCarousel || { heightPx: 420, intervalMs: 5000, banners: [] };
+  const banners = carousel.banners || [];
+  const flash = store.flashDeal || { enabled: true, title: 'Flash deals', subtitle: '', mode: 'end_of_day', showCountdown: true };
+  const catalog = store.catalog || { gridColumnsDesktop: 5, cardImageHeightPx: 220, cardTitleSizePx: 13.5 };
+  const list = useList(banners, (v) => onContent({ ...content, heroCarousel: { ...carousel, banners: v } }));
+  const setCarousel = (patch) => onContent({ ...content, heroCarousel: { ...carousel, ...patch } });
+  const setFlash = (patch) => onStore({ ...store, flashDeal: { ...flash, ...patch } });
+  const setCatalog = (patch) => onStore({ ...store, catalog: { ...catalog, ...patch } });
+  const num = (v) => (v === '' ? '' : Number(v));
+  const toLocal = (iso) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  return (
+    <div className="stack">
+      <section className="panel">
+        <div className="panel-head">
+          <div>
+            <h3>Hero carousel</h3>
+            <p className="muted small">Upload several banners to promote products. They rotate on the homepage. Size is controlled in pixels below.</p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            disabled={banners.length >= 12}
+            onClick={() => list.add({ image: '', title: '', subtitle: '', ctaLabel: 'Shop now', link: '/shop', enabled: true })}
+          >
+            <Plus size={15} /> Add banner
+          </button>
+        </div>
+        <div className="form-row three">
+          <Field label="Carousel height (px)" hint="(220–720)">
+            <input type="number" min="220" max="720" value={carousel.heightPx ?? 420} onChange={(e) => setCarousel({ heightPx: num(e.target.value) })} />
+          </Field>
+          <Field label="Auto-rotate every (ms)" hint="(2000–20000)">
+            <input type="number" min="2000" max="20000" step="500" value={carousel.intervalMs ?? 5000} onChange={(e) => setCarousel({ intervalMs: num(e.target.value) })} />
+          </Field>
+          <Field label="Active banners">
+            <input readOnly value={`${banners.filter((b) => b.enabled !== false && b.image).length} / ${banners.length}`} />
+          </Field>
+        </div>
+        {banners.map((b, i) => (
+          <div key={b._id || i} className="banner-edit">
+            <div className="banner-edit-head">
+              <strong>Banner {i + 1}</strong>
+              <label className="toggle compact">
+                <input type="checkbox" checked={b.enabled !== false} onChange={(e) => list.set(i, { enabled: e.target.checked })} />
+                <span>Show</span>
+              </label>
+              <ListControls index={i} length={banners.length} onMove={list.move} onRemove={list.remove} />
+            </div>
+            <ImageUploader
+              folder="banners"
+              value={b.image}
+              onChange={(image) => list.set(i, { image })}
+              hint="Recommended wide image. Height on the site follows the pixel setting above."
+            />
+            <div className="form-row">
+              <Field label="Title"><input value={b.title || ''} onChange={(e) => list.set(i, { title: e.target.value })} /></Field>
+              <Field label="Subtitle"><input value={b.subtitle || ''} onChange={(e) => list.set(i, { subtitle: e.target.value })} /></Field>
+            </div>
+            <div className="form-row">
+              <Field label="Button label"><input value={b.ctaLabel || ''} onChange={(e) => list.set(i, { ctaLabel: e.target.value })} /></Field>
+              <Field label="Link" hint="(path or URL)"><input value={b.link || ''} placeholder="/shop or /p/product-slug" onChange={(e) => list.set(i, { link: e.target.value })} /></Field>
+            </div>
+          </div>
+        ))}
+        {banners.length === 0 && <p className="muted small">No banners yet — the fallback hero text from the Content tab will show.</p>}
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <div>
+            <h3><Zap size={16} style={{ verticalAlign: -2 }} /> Flash deals countdown</h3>
+            <p className="muted small">Control the Flash deals block on the homepage without changing code.</p>
+          </div>
+          <label className="toggle">
+            <input type="checkbox" checked={flash.enabled !== false} onChange={(e) => setFlash({ enabled: e.target.checked })} />
+            <span>Show flash deals</span>
+          </label>
+        </div>
+        <div className="form-row">
+          <Field label="Section title"><input value={flash.title || ''} onChange={(e) => setFlash({ title: e.target.value })} /></Field>
+          <Field label="Subtitle"><input value={flash.subtitle || ''} onChange={(e) => setFlash({ subtitle: e.target.value })} /></Field>
+        </div>
+        <div className="form-row">
+          <Field label="Countdown mode">
+            <select value={flash.mode || 'end_of_day'} onChange={(e) => setFlash({ mode: e.target.value })}>
+              <option value="end_of_day">Resets every day at midnight</option>
+              <option value="fixed">Ends at a fixed date & time</option>
+            </select>
+          </Field>
+          <Field label="Show countdown timer">
+            <label className="toggle" style={{ marginTop: 8 }}>
+              <input type="checkbox" checked={flash.showCountdown !== false} onChange={(e) => setFlash({ showCountdown: e.target.checked })} />
+              <span>{flash.showCountdown !== false ? 'Visible' : 'Hidden'}</span>
+            </label>
+          </Field>
+        </div>
+        {flash.mode === 'fixed' && (
+          <Field label="Ends at">
+            <input type="datetime-local" value={toLocal(flash.endsAt)} onChange={(e) => setFlash({ endsAt: e.target.value ? new Date(e.target.value).toISOString() : null })} />
+          </Field>
+        )}
+      </section>
+
+      <section className="panel">
+        <h3>Product card size</h3>
+        <p className="muted small">These values apply live on the website product grids (desktop first; mobile stays 2 columns).</p>
+        <div className="form-row three">
+          <Field label="Desktop columns" hint="(3–8 · default 5)">
+            <input type="number" min="3" max="8" value={catalog.gridColumnsDesktop ?? 5} onChange={(e) => setCatalog({ gridColumnsDesktop: num(e.target.value) })} />
+          </Field>
+          <Field label="Title font size (px)" hint="(10–18 · default 13.5)">
+            <input type="number" min="10" max="18" step="0.5" value={catalog.cardTitleSizePx ?? 13.5} onChange={(e) => setCatalog({ cardTitleSizePx: num(e.target.value) })} />
+          </Field>
+          <Field label="Card image height (px)" hint="(mobile app · 100–320)">
+            <input type="number" min="100" max="320" value={catalog.cardImageHeightPx ?? 220} onChange={(e) => setCatalog({ cardImageHeightPx: num(e.target.value) })} />
+          </Field>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function BrandingTab({ value, onChange }) {
+  return (
+    <div className="grid-2-1">
+      <section className="panel">
+        <h3>Store identity</h3>
+        <Field label="Store name"><input {...bind(value, onChange, 'siteName')} maxLength={40} /></Field>
+        <Field label="Tagline"><input {...bind(value, onChange, 'tagline')} maxLength={80} /></Field>
+        <div className="field">
+          <span>Logo</span>
+          <ImageUploader
+            aspect="logo"
+            folder="branding"
+            value={value.logoUrl}
+            onChange={(logoUrl) => onChange({ ...value, logoUrl })}
+            hint="A square PNG with a transparent background works best. Leave empty to use the built-in EBK logo."
+          />
+        </div>
+      </section>
+      <section className="panel">
+        <h3>Preview</h3>
+        <div className="brand-preview">
+          <img src={value.logoUrl || '/logo.png'} alt="" />
+          <div>
+            <strong>{value.siteName || 'EBK'}</strong>
+            <span>{value.tagline}</span>
+          </div>
+        </div>
+        <p className="muted small">This is how the brand appears in the website header and the app.</p>
+      </section>
+    </div>
+  );
+}
+
+function StoreTab({ value, onChange }) {
+  const num = (v) => (v === '' ? '' : Math.max(0, Number(v)));
+  return (
+    <div className="grid-2-1">
+      <section className="panel">
+        <h3>Delivery</h3>
+        <div className="form-row">
+          <Field label="Delivery fee (GH₵)"><input type="number" min="0" step="0.5" {...bind(value, onChange, 'deliveryFee', num)} /></Field>
+          <Field label="Free delivery from (GH₵)" hint="(0 = never free)"><input type="number" min="0" {...bind(value, onChange, 'freeDeliveryThreshold', num)} /></Field>
+        </div>
+        <h3 className="mt">Online payments</h3>
+        <Field label="Time allowed to complete payment (minutes)" hint="(5–1440)">
+          <input type="number" min="5" max="1440" {...bind(value, onChange, 'paymentWindowMinutes', num)} />
+        </Field>
+        <p className="muted small">
+          Stock is held for unpaid Mobile Money and card orders for this long. After that, the order is cancelled automatically and the stock goes back on sale.
+        </p>
+      </section>
+      <section className="panel">
+        <h3>Tip</h3>
+        <p className="muted small">
+          If you change the free delivery amount, remember to update the matching header announcement on the Content tab.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+function PaymentsTab({ value, onChange, integrations }) {
+  const [copied, setCopied] = useState(false);
+  const enabledMethods = value.methods.filter((m) => m.enabled);
+  const activeChannel = value.channels.find((c) => c.enabled && c.implemented);
+  const onlineOnly = enabledMethods.length > 0 && enabledMethods.every((m) => ONLINE.includes(m.key));
+  const needsChannel = enabledMethods.some((m) => ONLINE.includes(m.key)) && !activeChannel;
+
+  const toggleMethod = (key) => {
+    const target = value.methods.find((m) => m.key === key);
+    if (target.enabled && enabledMethods.length === 1) return;
+    onChange({ ...value, methods: value.methods.map((m) => (m.key === key ? { ...m, enabled: !m.enabled } : m)) });
+  };
+  const setMethod = (key, patch) =>
+    onChange({ ...value, methods: value.methods.map((m) => (m.key === key ? { ...m, ...patch } : m)) });
+  const activateChannel = (key) =>
+    onChange({ ...value, channels: value.channels.map((c) => ({ ...c, enabled: c.key === key ? !c.enabled : false })) });
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(integrations.webhookUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <div className="stack">
+      {needsChannel && (
+        <div className="alert"><TriangleAlert size={16} /> Mobile Money or card is switched on, but no payment channel is active, so customers can't pay with it. Activate a channel below.</div>
+      )}
+      {onlineOnly && !needsChannel && (
+        <div className="alert info">
+          <CheckCircle2 size={16} /> Only online payment is on. Orders are only confirmed after {activeChannel?.label} reports a successful payment. Unpaid orders are cancelled automatically.
+        </div>
+      )}
+
+      <section className="panel">
+        <h3>Payment methods</h3>
+        <p className="muted small">What customers can choose at checkout. At least one must stay on.</p>
+        <div className="toggle-list">
+          {value.methods.map((m) => (
+            <div key={m.key} className={`toggle-card ${m.enabled ? 'on' : ''}`}>
+              <span className="toggle-icon">{m.key === 'card' ? <CreditCard size={18} /> : m.key === 'mobile_money' ? <Smartphone size={18} /> : <Wallet size={18} />}</span>
+              <div className="toggle-card-body">
+                <input className="ghost-input strong" value={m.label} onChange={(e) => setMethod(m.key, { label: e.target.value })} />
+                <input className="ghost-input muted small" value={m.description} onChange={(e) => setMethod(m.key, { description: e.target.value })} />
+                <span className="tag-mini">{ONLINE.includes(m.key) ? 'Paid online before the order is confirmed' : 'Paid when the order is delivered'}</span>
+              </div>
+              <label className="toggle" title={m.enabled && enabledMethods.length === 1 ? 'At least one method must stay on' : ''}>
+                <input type="checkbox" checked={m.enabled} onChange={() => toggleMethod(m.key)} />
+              </label>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel">
+        <h3>Payment channels</h3>
+        <p className="muted small">The provider that processes Mobile Money and card payments. Only one can be active at a time.</p>
+        <div className="toggle-list">
+          {value.channels.map((c) => (
+            <div key={c.key} className={`toggle-card ${c.enabled ? 'on' : ''} ${c.implemented ? '' : 'soon'}`}>
+              <span className="toggle-icon"><Wallet size={18} /></span>
+              <div className="toggle-card-body">
+                <strong>{c.label}</strong>
+                <span className="muted small">{c.description}</span>
+                {!c.implemented && <span className="tag-mini">Coming soon</span>}
+                {c.key === 'paystack' && (
+                  <span className={`tag-mini ${integrations.paystackConfigured ? 'green' : 'amber'}`}>
+                    {integrations.paystackConfigured ? `API keys connected · ${integrations.paystackMode} mode` : 'API keys missing: add PAYSTACK_SECRET_KEY to the backend .env'}
+                  </span>
+                )}
+              </div>
+              <label className="toggle">
+                <input type="checkbox" checked={c.enabled} disabled={!c.implemented} onChange={() => activateChannel(c.key)} />
+              </label>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel">
+        <h3>Paystack webhook</h3>
+        <p className="muted small">
+          In the Paystack dashboard, open Settings → API Keys & Webhooks and paste this URL as the webhook URL. It lets Paystack confirm payments even if the customer closes the page.
+        </p>
+        <div className="copy-row">
+          <code>{integrations.webhookUrl}</code>
+          <button type="button" className="btn btn-outline btn-sm" onClick={copy}>{copied ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy</>}</button>
+        </div>
+        <p className="muted small">Image storage: <strong>{integrations.storage === 'gcs' ? 'Google Cloud Storage' : 'local disk (development)'}</strong></p>
+      </section>
+    </div>
+  );
+}
+
+function MarketplaceTab({ value, onChange }) {
+  const set = (patch) => onChange({ ...value, ...patch });
+  const hubs = value.hubs || [];
+  const share = Boolean(value.shareCustomerContactWithVendor);
+
+  return (
+    <div className="stack">
+      <section className="panel">
+        <h3>Commission & escrow</h3>
+        <label className="toggle">
+          <input type="checkbox" checked={value.commissionEnabled !== false} onChange={(e) => set({ commissionEnabled: e.target.checked })} />
+          <span>Take a service fee from vendor payouts</span>
+        </label>
+        <Field label="Commission percent">
+          <input type="number" min={0} max={100} step={0.1} value={value.commissionPercent ?? 2} onChange={(e) => set({ commissionPercent: Number(e.target.value) })} disabled={value.commissionEnabled === false} />
+        </Field>
+        <label className="toggle">
+          <input type="checkbox" checked={value.escrowEnabled !== false} onChange={(e) => set({ escrowEnabled: e.target.checked })} />
+          <span>Hold vendor funds until buyer confirms receipt</span>
+        </label>
+        <Field label="Minimum payout (GH₵)">
+          <input type="number" min={1} value={value.minPayoutAmount ?? 50} onChange={(e) => set({ minPayoutAmount: Number(e.target.value) })} />
+        </Field>
+        <Field label="Remind vendor after (hours)">
+          <input type="number" min={1} value={value.vendorReminderHours ?? 24} onChange={(e) => set({ vendorReminderHours: Number(e.target.value) })} />
+        </Field>
+      </section>
+
+      <section className="panel">
+        <h3>Fulfillment mode</h3>
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={share}
+            onChange={(e) => set({
+              shareCustomerContactWithVendor: e.target.checked,
+              fulfillmentMode: e.target.checked ? 'direct_to_vendor' : 'hub_delivery',
+            })}
+          />
+          <span>Share customer phone & email with vendors on orders</span>
+        </label>
+        <p className="muted small">
+          {share
+            ? 'ON — vendors see customer contact and can arrange meet-ups (Jiji/Tonaton style).'
+            : 'OFF — Jumia Ghana style: vendors drop goods at the nearest hub; platform delivers. Customer contact is hidden from vendors.'}
+        </p>
+      </section>
+
+      <section className="panel">
+        <h3>Product moderation & boosts</h3>
+        <label className="toggle">
+          <input type="checkbox" checked={value.requireProductApproval !== false} onChange={(e) => set({ requireProductApproval: e.target.checked })} />
+          <span>Require admin approval before products go live</span>
+        </label>
+        <label className="toggle">
+          <input type="checkbox" checked={value.autoVerifiedBadgeOnApproval !== false} onChange={(e) => set({ autoVerifiedBadgeOnApproval: e.target.checked })} />
+          <span>Auto-grant verified (red) badge when KYC is approved</span>
+        </label>
+        <label className="toggle">
+          <input type="checkbox" checked={value.boostEnabled !== false} onChange={(e) => set({ boostEnabled: e.target.checked })} />
+          <span>Allow product boosting</span>
+        </label>
+        <div className="form-row three">
+          <Field label="Boost rate / day (GH₵)">
+            <input type="number" min={0} value={value.boostDailyRate ?? 5} onChange={(e) => set({ boostDailyRate: Number(e.target.value) })} />
+          </Field>
+          <Field label="Min days">
+            <input type="number" min={1} value={value.boostMinDays ?? 1} onChange={(e) => set({ boostMinDays: Number(e.target.value) })} />
+          </Field>
+          <Field label="Max days">
+            <input type="number" min={1} value={value.boostMaxDays ?? 30} onChange={(e) => set({ boostMaxDays: Number(e.target.value) })} />
+          </Field>
+        </div>
+      </section>
+
+      <section className="panel">
+        <h3>Delivery hubs</h3>
+        <p className="muted small">Used when customer contact sharing is off (vendors drop off here).</p>
+        {hubs.map((h, i) => (
+          <div key={i} className="form-row" style={{ marginBottom: 8 }}>
+            <input placeholder="Name" value={h.name || ''} onChange={(e) => {
+              const next = hubs.slice();
+              next[i] = { ...h, name: e.target.value };
+              set({ hubs: next });
+            }} />
+            <input placeholder="City" value={h.city || ''} onChange={(e) => {
+              const next = hubs.slice();
+              next[i] = { ...h, city: e.target.value };
+              set({ hubs: next });
+            }} />
+            <input placeholder="Phone" value={h.phone || ''} onChange={(e) => {
+              const next = hubs.slice();
+              next[i] = { ...h, phone: e.target.value };
+              set({ hubs: next });
+            }} />
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => set({ hubs: hubs.filter((_, j) => j !== i) })}><Trash2 size={14} /></button>
+          </div>
+        ))}
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={() => set({ hubs: [...hubs, { name: '', region: '', city: '', address: '', phone: '' }] })}
+        >
+          <Plus size={14} /> Add hub
+        </button>
+      </section>
+    </div>
+  );
+}
+
+function AppsTab({ value, onChange }) {
+  return (
+    <div className="grid-2-1">
+      <section className="panel">
+        <h3>Maintenance mode</h3>
+        <label className="toggle">
+          <input type="checkbox" checked={Boolean(value.maintenanceMode)} onChange={(e) => onChange({ ...value, maintenanceMode: e.target.checked })} />
+          <span>Temporarily close the store on the website and app</span>
+        </label>
+        <Field label="Message shown to customers"><textarea rows={3} {...bind(value, onChange, 'maintenanceMessage')} /></Field>
+        {value.maintenanceMode && <div className="alert">The store is closed. Customers can't browse or place orders until you switch this off and save.</div>}
+      </section>
+      <section className="panel">
+        <h3>Mobile app</h3>
+        <Field label="Google Play link"><input placeholder="https://play.google.com/store/apps/details?id=…" {...bind(value, onChange, 'androidUrl')} /></Field>
+        <Field label="App Store link"><input placeholder="https://apps.apple.com/…" {...bind(value, onChange, 'iosUrl')} /></Field>
+        <Field label="Minimum supported app version"><input placeholder="1.0.0" {...bind(value, onChange, 'minAppVersion')} /></Field>
+        <p className="muted small">Store links appear in the website footer when filled in.</p>
+      </section>
+    </div>
+  );
+}
