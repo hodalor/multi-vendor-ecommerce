@@ -4,7 +4,7 @@ const schema = new mongoose.Schema(
   {
     phone: { type: String, index: true },
     email: { type: String, lowercase: true, trim: true, index: true },
-    purpose: { type: String, enum: ['verify'], required: true },
+    purpose: { type: String, enum: ['verify', 'reset'], required: true },
     codeHash: { type: String, required: true },
     signupTokenHash: { type: String },
     expiresAt: { type: Date, required: true },

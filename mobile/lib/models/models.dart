@@ -469,7 +469,8 @@ class StoreSettings {
 }
 
 class User {
-  final String id, name, email, role;
+  final String id, name, role;
+  final String? email;
   final String? phone;
   final String? vendorStatus;
   final List<Map<String, dynamic>> addresses;
@@ -477,7 +478,7 @@ class User {
   User({
     required this.id,
     required this.name,
-    required this.email,
+    this.email,
     this.role = 'customer',
     this.phone,
     this.vendorStatus,
@@ -485,15 +486,17 @@ class User {
   });
 
   bool get isVendor => role == 'vendor' || vendorStatus == 'approved';
+  String get contactLabel => (email != null && email!.isNotEmpty) ? email! : (phone ?? '');
 
   factory User.fromJson(Map<String, dynamic> j) {
     final vp = j['vendorProfile'];
+    final rawEmail = j['email']?.toString();
     return User(
-      id: j['_id'],
-      name: j['name'],
-      email: j['email'],
+      id: j['_id'].toString(),
+      name: j['name']?.toString() ?? '',
+      email: (rawEmail != null && rawEmail.isNotEmpty) ? rawEmail : null,
       role: j['role'] ?? 'customer',
-      phone: j['phone'],
+      phone: j['phone']?.toString(),
       vendorStatus: vp is Map ? vp['status']?.toString() : null,
       addresses: List<Map<String, dynamic>>.from(j['addresses'] ?? []),
     );

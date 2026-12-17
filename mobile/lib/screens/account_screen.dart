@@ -90,7 +90,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(user.name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                    Text(user.email, style: TextStyle(color: Colors.white.withValues(alpha: 0.65))),
+                    Text(user.contactLabel, style: TextStyle(color: Colors.white.withValues(alpha: 0.65))),
                   ]),
                 ),
                 IconButton(

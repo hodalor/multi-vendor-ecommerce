@@ -29,12 +29,13 @@ async function sendVerifyCode({ phone, email }) {
   if (email) {
     await PhoneCode.deleteMany({ email, purpose: 'verify' });
     await PhoneCode.create({ email, purpose: 'verify', codeHash: hashCode(code), expiresAt });
-    await notify.email({
+    const sent = await notify.email({
       to: email,
       subject: 'Your NOVABUY verification code',
       text: `Your NOVABUY verification code is ${code}. It expires in 15 minutes.`,
       html: `<p>Your NOVABUY verification code is <strong style="font-size:20px;letter-spacing:4px">${code}</strong>.</p><p>It expires in 15 minutes.</p>`,
     });
+    if (sent?.mocked) console.log(`[otp:dev] email=${email} code=${code}`);
   } else {
     await PhoneCode.deleteMany({ phone, purpose: 'verify' });
     await PhoneCode.create({ phone, purpose: 'verify', codeHash: hashCode(code), expiresAt });
@@ -171,9 +172,15 @@ export async function register(req, res) {
 async function authenticate(identity, password) {
   if (!identity || !password) throw ApiError.badRequest('Email or phone, and a password, are required');
   const raw = String(identity).trim();
-  const user = raw.includes('@')
-    ? await User.findOne({ email: raw.toLowerCase() }).select('+password')
-    : await findByPhone(raw).then(async (found) => (found ? User.findById(found._id).select('+password') : null));
+  let user = null;
+  if (raw.includes('@')) {
+    user = await User.findOne({ email: raw.toLowerCase() }).select('+password');
+  } else {
+    const byPhone = await findByPhone(raw);
+    user = byPhone
+      ? await User.findById(byPhone._id).select('+password')
+      : await User.findOne({ email: raw.toLowerCase() }).select('+password');
+  }
   if (!user || !(await user.comparePassword(password))) throw ApiError.unauthorized('Invalid email or password');
   if (!user.isActive) throw ApiError.forbidden('This account has been disabled');
   user.lastLoginAt = new Date();
@@ -267,11 +274,11 @@ export async function forgotPassword(req, res) {
     await user.save({ validateBeforeSave: false });
     user._resetCode = code;
     // Store the 6-digit code in the same reset token slot? Keep token AND SMS/email code.
-    await PhoneCode.deleteMany(user.email ? { email: user.email, purpose: 'verify' } : { phone: user.phone, purpose: 'verify' });
+    await PhoneCode.deleteMany(user.email ? { email: user.email, purpose: 'reset' } : { phone: user.phone, purpose: 'reset' });
     await PhoneCode.create({
       email: user.email || undefined,
       phone: user.phone ? normalizePhone(user.phone) : undefined,
-      purpose: 'verify',
+      purpose: 'reset',
       codeHash: hashCode(code),
       expiresAt: new Date(Date.now() + 15 * 60 * 1000),
     });
@@ -317,8 +324,8 @@ export async function resetPassword(req, res) {
     }).select('+password +resetPasswordToken +resetPasswordExpires');
   } else if ((email || phone) && code.length === 6) {
     const row = phone
-      ? await PhoneCode.findOne({ phone, purpose: 'verify', expiresAt: { $gt: new Date() } })
-      : await PhoneCode.findOne({ email, purpose: 'verify', expiresAt: { $gt: new Date() } });
+      ? await PhoneCode.findOne({ phone, purpose: 'reset', expiresAt: { $gt: new Date() } })
+      : await PhoneCode.findOne({ email, purpose: 'reset', expiresAt: { $gt: new Date() } });
     if (!(await checkCode(row, code))) throw ApiError.badRequest('That code is not correct');
     const found = phone ? await findByPhone(phone) : await User.findOne({ email });
     user = found ? await User.findById(found._id).select('+password') : null;
