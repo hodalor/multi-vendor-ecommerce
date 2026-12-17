@@ -749,7 +749,7 @@ p { margin: 0; line-height: 1.6; }
 .seller-order { align-items: flex-start !important; }
 .seller-order-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 
-/* ---------- LakaBuy vendor profile (Facebook-style) ---------- */
+/* ---------- Vendor profile ---------- */
 .vendor-profile { padding-bottom: 72px; background: #fff; }
 .vp-cover {
   height: min(38vh, 320px);
