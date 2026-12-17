@@ -116,6 +116,15 @@ class Api {
     return User.fromJson(d['user']);
   }
 
+  Future<Map<String, dynamic>> startSignup(Map<String, dynamic> body) =>
+      _request('POST', '/auth/register/start', body: body);
+
+  Future<Map<String, dynamic>> confirmSignup(Map<String, dynamic> body) =>
+      _request('POST', '/auth/register/confirm', body: body);
+
+  Future<void> resendContact(Map<String, dynamic> body) =>
+      _request('POST', '/auth/resend', body: body);
+
   Future<User> register(Map<String, dynamic> body) async {
     final d = await _request('POST', '/auth/register', body: body);
     await setToken(d['token']);

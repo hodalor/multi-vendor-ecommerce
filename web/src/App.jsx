@@ -13,8 +13,9 @@ import Account from './pages/Account';
 import Wishlist from './pages/Wishlist';
 import OrderDetail from './pages/OrderDetail';
 import PaymentCallback from './pages/PaymentCallback';
-import { FaqPage, PolicyPage } from './pages/ContentPage';
+import { FaqPage, PolicyPage, DeleteAccountPage } from './pages/ContentPage';
 import NotFound from './pages/NotFound';
+import SupportWidget from './components/SupportWidget';
 import Sell from './pages/Sell';
 import VendorShop from './pages/VendorShop';
 import SellerLayout from './pages/seller/SellerLayout';
@@ -61,7 +62,7 @@ export default function App() {
   return (
     <div className="app" style={catalogStyle}>
       <Header />
-      <main className="main">
+      <main className="main page-enter" key={pathname}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/shop" element={<Shop />} />
@@ -89,12 +90,17 @@ export default function App() {
           <Route path="/orders/:id" element={<RequireAuth><OrderDetail /></RequireAuth>} />
           <Route path="/payment/callback" element={<RequireAuth><PaymentCallback /></RequireAuth>} />
           <Route path="/faq" element={<FaqPage />} />
+          <Route path="/privacy" element={<PolicyPage slug="privacy" />} />
+          <Route path="/terms" element={<PolicyPage slug="terms" />} />
+          <Route path="/t&c" element={<PolicyPage slug="terms" />} />
+          <Route path="/delete" element={<DeleteAccountPage />} />
           <Route path="/pages/:slug" element={<PolicyPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       <Footer />
       <Toast />
+      <SupportWidget />
       {settings.apps?.maintenanceMode && pathname !== '/checkout' && (
         <div className="maintenance-banner">{settings.apps.maintenanceMessage}</div>
       )}

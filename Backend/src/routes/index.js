@@ -18,6 +18,7 @@ import * as staff from '../controllers/staffController.js';
 import * as wishlist from '../controllers/wishlistController.js';
 import * as returns from '../controllers/returnController.js';
 import * as cron from '../controllers/cronController.js';
+import * as support from '../controllers/supportController.js';
 import { uploadImages, uploadMiddleware } from '../controllers/uploadController.js';
 import { env } from '../config/env.js';
 
@@ -51,6 +52,9 @@ router.post('/cron/boosts', cron.cronAuth, cron.runBoosts);
 router.get('/settings', settings.publicSettings);
 
 // Auth
+router.post('/auth/register/start', authLimiter, auth.startSignup);
+router.post('/auth/register/confirm', authLimiter, auth.confirmSignup);
+router.post('/auth/resend', authLimiter, auth.resendContactCode);
 router.post('/auth/register', authLimiter, auth.register);
 router.post('/auth/login', authLimiter, auth.login);
 router.post('/auth/admin/login', authLimiter, auth.adminLogin);
@@ -60,6 +64,7 @@ router.post('/auth/verify-email', authLimiter, auth.verifyEmail);
 router.get('/auth/me', protect, auth.me);
 router.patch('/auth/me', protect, auth.updateMe);
 router.patch('/auth/me/password', protect, auth.changePassword);
+router.delete('/auth/me', protect, auth.deleteMe);
 router.post('/auth/resend-verification', protect, auth.resendVerification);
 router.post('/auth/push-token', protect, auth.registerPushToken);
 
@@ -102,6 +107,13 @@ router.post('/wishlist/:productId', protect, wishlist.addWishlist);
 router.delete('/wishlist/:productId', protect, wishlist.removeWishlist);
 router.get('/payments/verify/:reference', protect, orders.verifyPayment);
 router.post('/payments/paystack/webhook', payments.paystackWebhook);
+
+const supportLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
+router.post('/support/chats', supportLimit, optionalAuth, support.startChat);
+router.post('/support/tickets', supportLimit, optionalAuth, support.createTicket);
+router.get('/support/threads', optionalAuth, support.myThreads);
+router.get('/support/threads/:id', optionalAuth, support.getThread);
+router.post('/support/threads/:id/messages', supportLimit, optionalAuth, support.replyThread);
 
 // Authenticated uploads (vendors + customers for KYC / POP)
 router.post('/uploads', apiLimiter, protect, uploadMiddleware, uploadImages);
@@ -182,6 +194,12 @@ a.patch('/expenses/:id', requirePermission('finance.manage'), admin.updateExpens
 a.delete('/expenses/:id', requirePermission('finance.manage'), admin.deleteExpense);
 a.get('/customers', requirePermission('customers.view', 'customers.manage'), admin.listCustomers);
 a.post('/customers/:id/toggle', requirePermission('customers.manage'), admin.toggleCustomer);
+a.get('/support/unread', requirePermission('support.inbox', 'support.manage'), support.adminUnread);
+a.get('/support/workers', requirePermission('support.inbox', 'support.manage'), support.listWorkers);
+a.get('/support', requirePermission('support.inbox', 'support.manage'), support.adminList);
+a.get('/support/:id', requirePermission('support.inbox', 'support.manage'), support.adminGet);
+a.post('/support/:id/messages', requirePermission('support.inbox', 'support.manage'), support.adminReply);
+a.patch('/support/:id', requirePermission('support.inbox', 'support.manage'), support.adminUpdate);
 a.get('/vendors', requirePermission('vendors.view', 'vendors.approve'), vendors.adminListVendors);
 a.get('/vendors/:id', requirePermission('vendors.view', 'vendors.approve'), vendors.adminGetVendor);
 a.patch('/vendors/:id', requirePermission('vendors.approve'), vendors.adminReviewVendor);

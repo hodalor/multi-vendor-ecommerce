@@ -22,8 +22,12 @@ const STAFF_ROLE_IDS = ['super_admin', 'operations', 'catalog', 'vendor_ops', 'f
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
-    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    phone: { type: String, trim: true },
+    email: { type: String, lowercase: true, trim: true },
+    emailVerified: { type: Boolean, default: false },
+    phone: { type: String, trim: true, index: true },
+    phoneVerified: { type: Boolean, default: false },
+    region: { type: String, trim: true },
+    city: { type: String, trim: true },
     password: { type: String, required: true, minlength: 4, select: false },
     role: { type: String, enum: ['customer', 'vendor', 'admin'], default: 'customer' },
     staffRole: {
@@ -39,7 +43,6 @@ const userSchema = new mongoose.Schema(
     addresses: [addressSchema],
     wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
     fcmTokens: [{ type: String }],
-    emailVerified: { type: Boolean, default: false },
     emailVerifyToken: { type: String, select: false },
     emailVerifyExpires: { type: Date, select: false },
     resetPasswordToken: { type: String, select: false },
@@ -48,6 +51,11 @@ const userSchema = new mongoose.Schema(
     lastLoginAt: Date,
   },
   { timestamps: true }
+);
+
+userSchema.index(
+  { email: 1 },
+  { unique: true, partialFilterExpression: { email: { $type: 'string' } } }
 );
 
 userSchema.pre('save', async function () {

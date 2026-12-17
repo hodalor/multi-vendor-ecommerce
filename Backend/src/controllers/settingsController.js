@@ -1,6 +1,7 @@
 import { getSettings, updateSettings } from '../services/settings.js';
 import { storageDriver } from '../services/storage.js';
 import { env } from '../config/env.js';
+import { GHANA_LOCATIONS } from '../data/ghanaLocations.js';
 
 export async function publicSettings(_req, res) {
   const s = await getSettings();
@@ -19,6 +20,8 @@ export async function publicSettings(_req, res) {
         freeDeliveryThreshold: s.store.freeDeliveryThreshold,
         flashDeal: s.store.flashDeal,
         catalog: s.store.catalog,
+        deliveryZones: s.store.deliveryZones || [],
+        locations: GHANA_LOCATIONS,
       },
       apps: s.apps,
       payments: {

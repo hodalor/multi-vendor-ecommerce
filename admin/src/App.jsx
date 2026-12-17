@@ -20,6 +20,7 @@ import Boosts from './pages/Boosts';
 import Payouts from './pages/Payouts';
 import Disputes from './pages/Disputes';
 import Returns from './pages/Returns';
+import Support from './pages/Support';
 import Users from './pages/Users';
 import UserDetail from './pages/UserDetail';
 import { NAV_PERMISSIONS, canAny } from './lib/permissions';
@@ -57,6 +58,7 @@ export default function App() {
         <Route path="payouts" element={<Permit path="/payouts"><Payouts /></Permit>} />
         <Route path="disputes" element={<Permit path="/disputes"><Disputes /></Permit>} />
         <Route path="returns" element={<Permit path="/orders"><Returns /></Permit>} />
+        <Route path="support" element={<Permit path="/support"><Support /></Permit>} />
         <Route path="promotions" element={<Permit path="/promotions"><Promotions /></Permit>} />
         <Route path="promotions/:id" element={<Permit path="/promotions"><PromotionDetail /></Permit>} />
         <Route path="orders" element={<Permit path="/orders"><Orders /></Permit>} />

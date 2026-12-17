@@ -24,6 +24,8 @@ const DEFAULTS = {
     freeDeliveryThreshold: 1500,
     flashDeal: { enabled: true, title: 'Flash deals', subtitle: 'Limited stock at these prices', mode: 'end_of_day', showCountdown: true },
     catalog: { gridColumnsDesktop: 5, cardImageHeightPx: 220, cardTitleSizePx: 13.5 },
+    locations: [],
+    deliveryZones: [],
   },
   apps: { maintenanceMode: false },
   payments: { methods: [{ key: 'cash_on_delivery', label: 'Pay on delivery', description: '' }] },

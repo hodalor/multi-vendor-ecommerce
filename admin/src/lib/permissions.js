@@ -36,5 +36,6 @@ export const NAV_PERMISSIONS = {
   '/customers': ['customers.view', 'customers.manage'],
   '/finance': ['finance.view', 'finance.manage'],
   '/users': ['users.view', 'users.manage'],
+  '/support': ['support.inbox', 'support.manage'],
   '/settings': ['settings.view', 'settings.manage'],
 };

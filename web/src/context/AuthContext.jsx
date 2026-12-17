@@ -35,7 +35,10 @@ export function AuthProvider({ children }) {
       ready,
       refresh,
       login: (email, password) => api('/auth/login', { method: 'POST', body: { email, password } }).then(handleAuth),
+      startSignup: (body) => api('/auth/register/start', { method: 'POST', body }),
+      confirmSignup: (body) => api('/auth/register/confirm', { method: 'POST', body }),
       register: (data) => api('/auth/register', { method: 'POST', body: data }).then(handleAuth),
+      resendContact: (body) => api('/auth/resend', { method: 'POST', body }),
       updateProfile: (data) => api('/auth/me', { method: 'PATCH', body: data }).then((d) => setUser(d.user)),
       logout: () => {
         tokenStore.set(null);

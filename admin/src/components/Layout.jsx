@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Package, FolderTree, ShoppingCart, Users, Wallet, LogOut, Menu, ExternalLink, Gift, Settings,
-  Store, ShieldCheck, Rocket, Banknote,   Scale, UserCog, RotateCcw,
+  Store, ShieldCheck, Rocket, Banknote,   Scale, UserCog, RotateCcw, Headset,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { NAV_PERMISSIONS, STAFF_ROLE_LABELS, canAny } from '../lib/permissions';
@@ -14,6 +14,7 @@ const NAV = [
   { to: '/moderation', label: 'Moderation', icon: ShieldCheck },
   { to: '/disputes', label: 'Disputes', icon: Scale },
   { to: '/returns', label: 'Returns', icon: RotateCcw },
+  { to: '/support', label: 'Support', icon: Headset },
   { to: '/products', label: 'Products', icon: Package },
   { to: '/categories', label: 'Categories', icon: FolderTree },
   { to: '/boosts', label: 'Boosts', icon: Rocket },

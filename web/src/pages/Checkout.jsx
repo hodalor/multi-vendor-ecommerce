@@ -5,7 +5,8 @@ import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart, toOrderLine } from '../context/CartContext';
 import { useSettings } from '../context/SettingsContext';
-import { formatPrice, GHANA_REGIONS, FALLBACK_IMG } from '../lib/format';
+import { formatPrice, FALLBACK_IMG } from '../lib/format';
+import LocationFields from '../components/LocationFields';
 
 const ICONS = {
   cash_on_delivery: Banknote,
@@ -112,16 +113,13 @@ export default function Checkout() {
                 <span>Phone number</span>
                 <input required type="tel" placeholder="024 000 0000" value={form.phone} onChange={set('phone')} />
               </label>
-              <label className="field">
-                <span>Region</span>
-                <select required value={form.region} onChange={set('region')}>
-                  {GHANA_REGIONS.map((r) => <option key={r}>{r}</option>)}
-                </select>
-              </label>
-              <label className="field">
-                <span>City / Town</span>
-                <input required placeholder="e.g. East Legon" value={form.city} onChange={set('city')} />
-              </label>
+              <LocationFields
+                locations={settings.store.locations || []}
+                zones={settings.store.deliveryZones || []}
+                region={form.region}
+                city={form.city}
+                onChange={(patch) => setForm({ ...form, ...patch })}
+              />
               <label className="field span-2">
                 <span>Street address / GhanaPost GPS</span>
                 <input required placeholder="House number, street or GA-123-4567" value={form.street} onChange={set('street')} />

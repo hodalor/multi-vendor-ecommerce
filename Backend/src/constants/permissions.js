@@ -141,6 +141,14 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    id: 'support',
+    label: 'Support inbox',
+    permissions: [
+      { id: 'support.inbox', label: 'View and reply to chats / tickets' },
+      { id: 'support.manage', label: 'Assign and close support cases' },
+    ],
+  },
+  {
     id: 'finance',
     label: 'Finance',
     permissions: [
@@ -179,6 +187,7 @@ const ROLE_PRESETS = {
     'vendors.view',
     'products.view',
     'customers.view',
+    'support.inbox',
   ],
   catalog: [
     'dashboard.view',
@@ -221,6 +230,8 @@ const ROLE_PRESETS = {
     'customers.view',
     'customers.manage',
     'vendors.view',
+    'support.inbox',
+    'support.manage',
   ],
   custom: [],
 };

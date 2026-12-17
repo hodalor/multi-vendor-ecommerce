@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ShieldCheck, Truck, BadgeCheck } from 'lucide-react';
+import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import { useSettings } from '../context/SettingsContext';
+import LocationFields from '../components/LocationFields';
 
 function AuthShell({ title, subtitle, children }) {
   return (
@@ -53,19 +56,17 @@ export function Login() {
   };
 
   return (
-    <AuthShell title="Welcome back" subtitle="Sign in to continue to your account.">
+    <AuthShell title="Welcome back" subtitle="Sign in with email or phone.">
       <form onSubmit={submit} className="stack">
         <label className="field">
-          <span>Email</span>
-          <input type="email" required autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          <span>Email or phone</span>
+          <input required autoComplete="username" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
         </label>
         <label className="field">
           <span>Password</span>
           <input type="password" required autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
         </label>
-        <p className="auth-switch" style={{ marginTop: 0 }}>
-          <Link to="/forgot-password">Forgot password?</Link>
-        </p>
+        <p className="auth-switch" style={{ marginTop: -4 }}><Link to="/forgot-password">Forgot password?</Link></p>
         {error && <div className="alert">{error}</div>}
         <button className="btn btn-primary btn-lg btn-block" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</button>
       </form>
@@ -76,121 +77,19 @@ export function Login() {
   );
 }
 
-export function ForgotPassword() {
-  const [email, setEmail] = useState('');
-  const [msg, setMsg] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
-    setMsg('');
-    try {
-      const { api } = await import('../lib/api');
-      const d = await api('/auth/forgot-password', { method: 'POST', body: { email } });
-      setMsg(d.message || 'Check your email for a reset link.');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <AuthShell title="Forgot password" subtitle="We’ll email you a reset link if the account exists.">
-      <form onSubmit={submit} className="stack">
-        <label className="field">
-          <span>Email</span>
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        {error && <div className="alert">{error}</div>}
-        {msg && <div className="alert success">{msg}</div>}
-        <button className="btn btn-primary btn-lg btn-block" disabled={loading}>{loading ? 'Sending…' : 'Send reset link'}</button>
-      </form>
-      <p className="auth-switch"><Link to="/login">Back to sign in</Link></p>
-    </AuthShell>
-  );
-}
-
-export function ResetPassword() {
-  const navigate = useNavigate();
-  const [params] = useState(() => new URLSearchParams(window.location.search));
-  const token = params.get('token') || '';
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
-    try {
-      const { api, tokenStore } = await import('../lib/api');
-      const d = await api('/auth/reset-password', { method: 'POST', body: { token, password } });
-      if (d.token) tokenStore.set(d.token);
-      navigate('/account', { replace: true });
-      window.location.reload();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <AuthShell title="Choose a new password" subtitle="Enter a new password for your account.">
-      <form onSubmit={submit} className="stack">
-        <label className="field">
-          <span>New password</span>
-          <input type="password" required minLength={4} value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        {error && <div className="alert">{error}</div>}
-        <button className="btn btn-primary btn-lg btn-block" disabled={loading || !token}>{loading ? 'Saving…' : 'Update password'}</button>
-      </form>
-    </AuthShell>
-  );
-}
-
-export function VerifyEmail() {
-  const [params] = useState(() => new URLSearchParams(window.location.search));
-  const token = params.get('token') || '';
-  const [msg, setMsg] = useState('Verifying…');
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    (async () => {
-      if (!token) {
-        setError('Missing verification token');
-        setMsg('');
-        return;
-      }
-      try {
-        const { api } = await import('../lib/api');
-        const d = await api('/auth/verify-email', { method: 'POST', body: { token } });
-        setMsg(d.message || 'Email verified');
-      } catch (err) {
-        setError(err.message);
-        setMsg('');
-      }
-    })();
-  }, [token]);
-
-  return (
-    <AuthShell title="Email verification" subtitle="Confirming your address.">
-      {error && <div className="alert">{error}</div>}
-      {msg && <div className="alert success">{msg}</div>}
-      <p className="auth-switch"><Link to="/login">Continue to sign in</Link></p>
-    </AuthShell>
-  );
-}
-
 export function Register() {
-  const { register } = useAuth();
+  const { startSignup, confirmSignup, register, resendContact } = useAuth();
+  const { settings } = useSettings();
+  const zones = settings.store.deliveryZones || [];
+  const locations = settings.store.locations || [];
   const redirect = useRedirect();
   const location = useLocation();
-  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', region: '', city: '', street: '', landmark: '' });
+  const [channel, setChannel] = useState('phone');
+  const [step, setStep] = useState('contact');
+  const [pending, setPending] = useState(null);
+  const [signupToken, setSignupToken] = useState('');
+  const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -200,7 +99,39 @@ export function Register() {
     setError('');
     setLoading(true);
     try {
-      await register(form);
+      const result = await startSignup(channel === 'email' ? { channel, email: form.email } : { channel, phone: form.phone });
+      setPending({ channel: result.channel, target: result.phone || result.email });
+      setStep('code');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const confirm = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const result = await confirmSignup(pending.channel === 'email'
+        ? { channel: 'email', email: pending.target, code }
+        : { channel: 'phone', phone: pending.target, code });
+      setSignupToken(result.signupToken);
+      setStep('profile');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const finish = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      await register({ ...form, signupToken });
       redirect();
     } catch (err) {
       setError(err.message);
@@ -209,31 +140,184 @@ export function Register() {
     }
   };
 
+  const titles = {
+    contact: ['Create your account', channel === 'email' ? 'Use your email. It only takes a minute.' : 'Use your phone number. It only takes a minute.'],
+    code: [pending?.channel === 'email' ? 'Check your email' : 'Check your phone', `Enter the 6-digit code sent to ${pending?.target}.`],
+    profile: ['Finish your account', 'Tell us where to deliver and choose a password.'],
+  };
+
   return (
-    <AuthShell title="Create your account" subtitle="It takes less than a minute.">
-      <form onSubmit={submit} className="stack">
-        <label className="field">
-          <span>Full name</span>
-          <input required autoComplete="name" value={form.name} onChange={set('name')} />
-        </label>
-        <label className="field">
-          <span>Email</span>
-          <input type="email" required autoComplete="email" value={form.email} onChange={set('email')} />
-        </label>
-        <label className="field">
-          <span>Phone number</span>
-          <input type="tel" autoComplete="tel" placeholder="024 000 0000" value={form.phone} onChange={set('phone')} />
-        </label>
-        <label className="field">
-          <span>Password</span>
-          <input type="password" required minLength={4} autoComplete="new-password" value={form.password} onChange={set('password')} />
-        </label>
-        {error && <div className="alert">{error}</div>}
-        <button className="btn btn-primary btn-lg btn-block" disabled={loading}>{loading ? 'Creating account…' : 'Create account'}</button>
-      </form>
+    <AuthShell title={titles[step][0]} subtitle={titles[step][1]}>
+      {step === 'code' ? (
+        <form onSubmit={confirm} className="stack">
+          <label className="field">
+            <span>6-digit code</span>
+            <input inputMode="numeric" autoComplete="one-time-code" required minLength={6} maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+          </label>
+          {error && <div className="alert">{error}</div>}
+          <button className="btn btn-primary btn-lg btn-block" disabled={loading}>{loading ? 'Checking…' : pending.channel === 'email' ? 'Verify email' : 'Verify phone'}</button>
+          <button type="button" className="btn btn-outline btn-block" disabled={loading} onClick={() => resendContact(pending.channel === 'email' ? { channel: 'email', email: pending.target } : { channel: 'phone', phone: pending.target }).catch((err) => setError(err.message))}>Send the code again</button>
+        </form>
+      ) : step === 'contact' ? (
+        <form onSubmit={submit} className="stack">
+          {channel === 'phone' ? (
+            <label className="field">
+              <span>Phone number</span>
+              <input type="tel" required autoComplete="tel" placeholder="024 000 0000" value={form.phone} onChange={set('phone')} />
+            </label>
+          ) : (
+            <label className="field">
+              <span>Email</span>
+              <input type="email" required autoComplete="email" value={form.email} onChange={set('email')} />
+            </label>
+          )}
+          <button type="button" className="link-btn" onClick={() => setChannel(channel === 'phone' ? 'email' : 'phone')}>
+            {channel === 'phone' ? 'Register with email instead' : 'Register with phone instead'}
+          </button>
+          {error && <div className="alert">{error}</div>}
+          <button className="btn btn-primary btn-lg btn-block" disabled={loading}>{loading ? 'Sending…' : 'Continue'}</button>
+        </form>
+      ) : (
+        <form onSubmit={finish} className="stack">
+          <label className="field">
+            <span>Full name</span>
+            <input required autoComplete="name" value={form.name} onChange={set('name')} />
+          </label>
+          <LocationFields
+            locations={locations}
+            zones={zones}
+            region={form.region}
+            city={form.city}
+            onChange={(patch) => setForm({ ...form, ...patch })}
+          />
+          <label className="field">
+            <span>Street address <em>(optional)</em></span>
+            <input placeholder="House number, street or GhanaPost GPS" value={form.street} onChange={set('street')} />
+          </label>
+          <label className="field">
+            <span>Landmark <em>(optional)</em></span>
+            <input placeholder="You can add this later in your profile" value={form.landmark} onChange={set('landmark')} />
+          </label>
+          <label className="field">
+            <span>Password</span>
+            <input type="password" required minLength={4} autoComplete="new-password" value={form.password} onChange={set('password')} />
+          </label>
+          {error && <div className="alert">{error}</div>}
+          <button className="btn btn-primary btn-lg btn-block" disabled={loading}>{loading ? 'Creating account…' : 'Create account'}</button>
+        </form>
+      )}
       <p className="auth-switch">
         Already have an account? <Link to="/login" state={location.state}>Sign in</Link>
       </p>
+    </AuthShell>
+  );
+}
+
+export function ForgotPassword() {
+  const [account, setAccount] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const byPhone = account.trim() && !account.includes('@');
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const body = byPhone ? { phone: account.trim() } : { email: account.trim() };
+      const d = await api('/auth/forgot-password', { method: 'POST', body });
+      setMessage(d.message);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const next = byPhone
+    ? `/reset-password?phone=${encodeURIComponent(account.trim())}`
+    : `/reset-password?email=${encodeURIComponent(account.trim())}`;
+
+  return (
+    <AuthShell title="Reset your password" subtitle="We will send a 6-digit code to the phone or email on the account.">
+      {message ? (
+        <>
+          <p>{message}</p>
+          <Link className="btn btn-primary btn-lg btn-block" to={next}>Enter the code</Link>
+        </>
+      ) : (
+        <form onSubmit={submit} className="stack">
+          <label className="field">
+            <span>Email or phone</span>
+            <input required autoComplete="username" value={account} onChange={(e) => setAccount(e.target.value)} />
+          </label>
+          {error && <div className="alert">{error}</div>}
+          <button className="btn btn-primary btn-lg btn-block" disabled={loading}>{loading ? 'Sending…' : 'Send code'}</button>
+        </form>
+      )}
+      <p className="auth-switch"><Link to="/login">Back to sign in</Link></p>
+    </AuthShell>
+  );
+}
+
+export function ResetPassword() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const token = params.get('token') || '';
+  const [form, setForm] = useState({ email: params.get('email') || '', phone: params.get('phone') || '', code: '', password: '' });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      await api('/auth/reset-password', {
+        method: 'POST',
+        body: token
+          ? { token, password: form.password }
+          : { email: form.email, phone: form.phone, code: form.code, password: form.password },
+      });
+      navigate('/login', { replace: true });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell title="Choose a new password" subtitle={token ? 'This link came from your email.' : 'Enter the 6-digit code we sent you.'}>
+      <form onSubmit={submit} className="stack">
+        {!token && (
+          <>
+            <label className="field">
+              <span>{form.phone ? 'Phone' : 'Email'}</span>
+              <input required value={form.phone || form.email} onChange={(e) => setForm(form.phone ? { ...form, phone: e.target.value } : { ...form, email: e.target.value })} />
+            </label>
+            <label className="field">
+              <span>6-digit code</span>
+              <input inputMode="numeric" autoComplete="one-time-code" required minLength={6} maxLength={6} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.replace(/\D/g, '').slice(0, 6) })} />
+            </label>
+          </>
+        )}
+        <label className="field">
+          <span>New password</span>
+          <input type="password" required minLength={4} autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+        </label>
+        {error && <div className="alert">{error}</div>}
+        <button className="btn btn-primary btn-lg btn-block" disabled={loading}>{loading ? 'Saving…' : 'Update password'}</button>
+      </form>
+    </AuthShell>
+  );
+}
+
+export function VerifyEmail() {
+  return (
+    <AuthShell title="Email verification" subtitle="If you received a verification link, open it from your inbox.">
+      <p className="auth-switch"><Link to="/login">Continue to sign in</Link></p>
     </AuthShell>
   );
 }

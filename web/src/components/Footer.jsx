@@ -37,6 +37,9 @@ export default function Footer() {
             <Link key={p.slug} to={`/pages/${p.slug}`}>{p.title}</Link>
           ))}
           {content.faqs?.length > 0 && <Link to="/faq">FAQs</Link>}
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/terms">Terms</Link>
+          <Link to="/delete">Delete account</Link>
         </div>
         <div>
           <h4>Contact</h4>
