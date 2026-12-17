@@ -26,7 +26,7 @@ export default function Wishlist() {
       <p className="muted">Saved items you want to buy later.</p>
       {error && <div className="alert">{error}</div>}
       {!products ? (
-        <div className="product-grid">{Array.from({ length: 4 }, (_, i) => <ProductSkeleton key={i} />)}</div>
+        <div className="product-grid">{Array.from({ length: 5 }, (_, i) => <ProductSkeleton key={i} />)}</div>
       ) : products.length === 0 ? (
         <div className="empty">
           <Heart size={36} />

@@ -177,7 +177,7 @@ export async function getProduct(req, res) {
     .select('-costPrice')
     .populate('vendor', 'shopName slug badge')
     .sort({ isBoosted: -1, boostScore: -1 })
-    .limit(8);
+    .limit(5);
 
   res.json({ product, related });
 }

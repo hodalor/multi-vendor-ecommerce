@@ -33,7 +33,7 @@ export default function Shop() {
 
   useEffect(() => {
     setLoading(true);
-    api('/products', { params: { ...query, category: slug, limit: 12 } })
+    api('/products', { params: { ...query, category: slug, limit: 15 } })
       .then(setData)
       .catch(() => setData({ products: [], total: 0, pages: 0 }))
       .finally(() => setLoading(false));
@@ -182,9 +182,9 @@ export default function Shop() {
               <Link to="/shop" className="btn btn-primary">Browse all products</Link>
             </div>
           ) : (
-            <div className="product-grid cols-3">
+            <div className="product-grid">
               {loading
-                ? Array.from({ length: 6 }, (_, i) => <ProductSkeleton key={i} />)
+                ? Array.from({ length: 15 }, (_, i) => <ProductSkeleton key={i} />)
                 : data.products.map((p) => <ProductCard key={p._id} product={p} />)}
             </div>
           )}

@@ -54,7 +54,7 @@ function Section({ title, subtitle, link, children, aside }) {
   );
 }
 
-function Grid({ products, loading, count = 8 }) {
+function Grid({ products, loading, count = 10 }) {
   return (
     <div className="product-grid">
       {loading
@@ -79,9 +79,9 @@ export default function Home() {
 
   useEffect(() => {
     Promise.all([
-      api('/products', { params: { featured: true, limit: 8 } }),
-      api('/products', { params: { flash: true, limit: 6, sort: 'popular' } }),
-      api('/products', { params: { limit: 8, sort: 'newest' } }),
+      api('/products', { params: { featured: true, limit: 10 } }),
+      api('/products', { params: { flash: true, limit: 10, sort: 'popular' } }),
+      api('/products', { params: { limit: 10, sort: 'newest' } }),
       api('/promotions').catch(() => ({ promotions: [] })),
     ])
       .then(([f, fl, l, promo]) => {
@@ -233,7 +233,7 @@ export default function Home() {
                 See all <ArrowRight size={16} />
               </Link>
             </div>
-            <Grid products={flash} loading={loading} count={4} />
+            <Grid products={flash} loading={loading} count={10} />
           </section>
         )}
 

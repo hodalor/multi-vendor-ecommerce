@@ -280,7 +280,7 @@ export default function ProductDetail() {
         <section className="section">
           <div className="section-head"><h2>You may also like</h2></div>
           <div className="product-grid">
-            {related.slice(0, 4).map((p) => <ProductCard key={p._id} product={p} />)}
+            {related.slice(0, 5).map((p) => <ProductCard key={p._id} product={p} />)}
           </div>
         </section>
       )}

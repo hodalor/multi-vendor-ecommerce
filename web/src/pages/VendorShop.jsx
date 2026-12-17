@@ -164,7 +164,7 @@ export default function VendorShop() {
         {tab === 'products' && (
           <div className="product-grid">
             {!products ? (
-              Array.from({ length: 8 }).map((_, i) => <ProductSkeleton key={i} />)
+              Array.from({ length: 10 }).map((_, i) => <ProductSkeleton key={i} />)
             ) : products.length === 0 ? (
               <p className="muted">No products yet.</p>
             ) : (
