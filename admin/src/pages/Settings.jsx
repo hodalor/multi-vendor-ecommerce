@@ -230,12 +230,12 @@ function ContentTab({ value, onChange }) {
         <p className="field-label">Social links <em className="muted">(leave empty to hide)</em></p>
         <div className="form-row">
           <Field label="WhatsApp number"><input placeholder="233240000000" {...bind(value.footer, (v) => set('footer', v), 'whatsapp')} /></Field>
-          <Field label="Facebook URL"><input {...bind(value.footer, (v) => set('footer', v), 'facebook')} /></Field>
+          <Field label="Facebook URL or handle"><input placeholder="@lakabuy or https://facebook.com/lakabuy" {...bind(value.footer, (v) => set('footer', v), 'facebook')} /></Field>
         </div>
         <div className="form-row three">
-          <Field label="Instagram URL"><input {...bind(value.footer, (v) => set('footer', v), 'instagram')} /></Field>
-          <Field label="TikTok URL"><input {...bind(value.footer, (v) => set('footer', v), 'tiktok')} /></Field>
-          <Field label="X (Twitter) URL"><input {...bind(value.footer, (v) => set('footer', v), 'x')} /></Field>
+          <Field label="Instagram URL or handle"><input placeholder="@lakabuy" {...bind(value.footer, (v) => set('footer', v), 'instagram')} /></Field>
+          <Field label="TikTok URL or handle"><input placeholder="@lakabuy" {...bind(value.footer, (v) => set('footer', v), 'tiktok')} /></Field>
+          <Field label="X URL or handle"><input placeholder="@lakabuy" {...bind(value.footer, (v) => set('footer', v), 'x')} /></Field>
         </div>
       </section>
 
@@ -282,7 +282,7 @@ function ContentTab({ value, onChange }) {
 }
 
 function HomepageTab({ content, store, onContent, onStore }) {
-  const carousel = content.heroCarousel || { heightPx: 420, intervalMs: 5000, banners: [] };
+  const carousel = content.heroCarousel || { heightPx: 360, intervalMs: 5000, banners: [] };
   const banners = carousel.banners || [];
   const flash = store.flashDeal || { enabled: true, title: 'Flash deals', subtitle: '', mode: 'end_of_day', showCountdown: true };
   const catalog = store.catalog || { gridColumnsDesktop: 5, cardImageHeightPx: 220, cardTitleSizePx: 13.5 };
@@ -318,7 +318,7 @@ function HomepageTab({ content, store, onContent, onStore }) {
         </div>
         <div className="form-row three">
           <Field label="Carousel height (px)" hint="(220–720)">
-            <input type="number" min="220" max="720" value={carousel.heightPx ?? 420} onChange={(e) => setCarousel({ heightPx: num(e.target.value) })} />
+            <input type="number" min="220" max="720" value={carousel.heightPx ?? 360} onChange={(e) => setCarousel({ heightPx: num(e.target.value) })} />
           </Field>
           <Field label="Auto-rotate every (ms)" hint="(2000–20000)">
             <input type="number" min="2000" max="20000" step="500" value={carousel.intervalMs ?? 5000} onChange={(e) => setCarousel({ intervalMs: num(e.target.value) })} />
@@ -425,7 +425,7 @@ function BrandingTab({ value, onChange }) {
             folder="branding"
             value={value.logoUrl}
             onChange={(logoUrl) => onChange({ ...value, logoUrl })}
-            hint="A square PNG with a transparent background works best. Leave empty to use the built-in NOVABUY logo."
+            hint="A wide PNG with a transparent background works best. Leave empty to use the built-in LakaBuy logo."
           />
         </div>
       </section>
@@ -434,7 +434,7 @@ function BrandingTab({ value, onChange }) {
         <div className="brand-preview">
           <img src={value.logoUrl || '/logo.png'} alt="" />
           <div>
-            <strong>{value.siteName || 'NOVABUY'}</strong>
+            <strong>{value.siteName || 'LakaBuy'}</strong>
             <span>{value.tagline}</span>
           </div>
         </div>

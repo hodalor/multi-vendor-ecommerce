@@ -3,12 +3,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 class AppColors {
-  static const ink = Color(0xFF0A0B0F);
-  static const ink2 = Color(0xFF161922);
-  static const brand = Color(0xFF1F6FEB);
-  static const brandDark = Color(0xFF0F47A6);
-  static const brand50 = Color(0xFFEEF4FF);
-  static const sky = Color(0xFF38A3F5);
+  static const ink = Color(0xFF071A3D);
+  static const ink2 = Color(0xFF0C274F);
+  static const brand = Color(0xFF00358A);
+  static const brandDark = Color(0xFF002056);
+  static const brand50 = Color(0xFFEEF4FB);
+  static const sky = Color(0xFFF87A00);
   static const bg = Color(0xFFF5F7FB);
   static const surface = Colors.white;
   static const line = Color(0xFFE6EAF1);

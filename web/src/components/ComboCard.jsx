@@ -3,8 +3,11 @@ import { useCart } from '../context/CartContext';
 import { formatPrice, FALLBACK_IMG } from '../lib/format';
 
 export default function ComboCard({ combo }) {
-  const { addCombo } = useCart();
+  const { addCombo, items, setQuantity, remove } = useCart();
   const savings = combo.savings > 0;
+  const lineId = `combo:${combo._id}`;
+  const qty = items.find((i) => i._id === lineId)?.quantity || 0;
+  const maxQty = combo.maxQuantity ?? 99;
 
   return (
     <article className="pcard combo-card">
@@ -37,13 +40,21 @@ export default function ComboCard({ combo }) {
             <strong>{formatPrice(combo.price)}</strong>
             {savings && <s>{formatPrice(combo.regularPrice)}</s>}
           </div>
-          <button
-            className="pcard-add"
-            onClick={() => addCombo(combo)}
-            aria-label={`Add ${combo.name} to cart`}
-          >
-            <ShoppingBag size={16} />
-          </button>
+          {qty > 0 ? (
+            <div className="pcard-qty">
+              <button type="button" onClick={() => (qty <= 1 ? remove(lineId) : setQuantity(lineId, qty - 1))} aria-label={`Remove one ${combo.name}`}>−</button>
+              <span>{qty}</span>
+              <button type="button" disabled={qty >= maxQty} onClick={() => addCombo(combo)} aria-label={`Add one ${combo.name}`}>+</button>
+            </div>
+          ) : (
+            <button
+              className="pcard-add"
+              onClick={() => addCombo(combo)}
+              aria-label={`Add ${combo.name} to cart`}
+            >
+              <ShoppingBag size={16} />
+            </button>
+          )}
         </div>
       </div>
     </article>

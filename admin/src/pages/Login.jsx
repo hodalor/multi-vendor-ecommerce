@@ -28,14 +28,14 @@ export default function Login() {
     <div className="login">
       <div className="login-art">
         <div className="login-glow" />
-        <img src="/logo.png" alt="NOVABUY" />
+        <img src="/logo.png" alt="LakaBuy" />
         <h1>Run your store with confidence.</h1>
         <p>Products, orders, customers and finances — all in one clean console.</p>
       </div>
       <div className="login-panel">
         <form className="login-card" onSubmit={submit}>
           <span className="login-badge"><Lock size={14} /> Admin access</span>
-          <h2>Sign in to NOVABUY Admin</h2>
+          <h2>Sign in to LakaBuy Admin</h2>
           <p className="muted">Use your administrator credentials.</p>
           <label className="field">
             <span>Username</span>

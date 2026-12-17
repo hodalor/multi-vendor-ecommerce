@@ -31,9 +31,9 @@ async function sendVerifyCode({ phone, email }) {
     await PhoneCode.create({ email, purpose: 'verify', codeHash: hashCode(code), expiresAt });
     const sent = await notify.email({
       to: email,
-      subject: 'Your NOVABUY verification code',
-      text: `Your NOVABUY verification code is ${code}. It expires in 15 minutes.`,
-      html: `<p>Your NOVABUY verification code is <strong style="font-size:20px;letter-spacing:4px">${code}</strong>.</p><p>It expires in 15 minutes.</p>`,
+      subject: 'Your LakaBuy verification code',
+      text: `Your LakaBuy verification code is ${code}. It expires in 15 minutes.`,
+      html: `<p>Your LakaBuy verification code is <strong style="font-size:20px;letter-spacing:4px">${code}</strong>.</p><p>It expires in 15 minutes.</p>`,
     });
     if (sent?.mocked) console.log(`[otp:dev] email=${email} code=${code}`);
   } else {
@@ -41,7 +41,7 @@ async function sendVerifyCode({ phone, email }) {
     await PhoneCode.create({ phone, purpose: 'verify', codeHash: hashCode(code), expiresAt });
     const sms = await notify.sms({
       to: phone,
-      message: `Your NOVABUY verification code is ${code}. It expires in 15 minutes.`,
+      message: `Your LakaBuy verification code is ${code}. It expires in 15 minutes.`,
     });
     if (sms?.mocked) console.log(`[otp:dev] phone=${phone} code=${code}`);
   }
@@ -246,7 +246,7 @@ export async function deleteMe(req, res) {
   if (user.role !== 'customer') throw ApiError.forbidden('Seller and staff accounts are closed by admin');
   if (!(await user.comparePassword(req.body.password || ''))) throw ApiError.badRequest('Password is incorrect');
   user.isActive = false;
-  user.email = `deleted+${user._id}@novabuy.invalid`;
+  user.email = `deleted+${user._id}@lakabuy.invalid`;
   user.phone = undefined;
   user.addresses = [];
   user.wishlist = [];
@@ -287,16 +287,16 @@ export async function forgotPassword(req, res) {
     if (user.email) {
       await notify.email({
         to: user.email,
-        subject: 'Reset your NOVABUY password',
-        text: `Your NOVABUY password reset code is ${code}. It expires in 15 minutes.\n\nOr open: ${resetUrl}`,
-        html: `<p>Your NOVABUY password reset code is <strong style="font-size:20px;letter-spacing:4px">${code}</strong>.</p><p>It expires in 15 minutes.</p><p><a href="${resetUrl}">Choose a new password</a></p>`,
+        subject: 'Reset your LakaBuy password',
+        text: `Your LakaBuy password reset code is ${code}. It expires in 15 minutes.\n\nOr open: ${resetUrl}`,
+        html: `<p>Your LakaBuy password reset code is <strong style="font-size:20px;letter-spacing:4px">${code}</strong>.</p><p>It expires in 15 minutes.</p><p><a href="${resetUrl}">Choose a new password</a></p>`,
       }).catch((err) => console.error('Reset email failed:', err.message));
     }
     const smsPhone = normalizePhone(user.phone);
     if (smsPhone) {
       const sms = await notify.sms({
         to: smsPhone,
-        message: `Your NOVABUY password reset code is ${code}. It expires in 15 minutes.`,
+        message: `Your LakaBuy password reset code is ${code}. It expires in 15 minutes.`,
       }).catch((err) => {
         console.error('Reset SMS failed:', err.message);
         return {};

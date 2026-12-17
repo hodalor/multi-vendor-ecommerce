@@ -52,7 +52,7 @@ class AuthState extends ChangeNotifier {
 }
 
 class SettingsState extends ChangeNotifier {
-  StoreSettings settings = StoreSettings(siteName: 'NOVABUY', tagline: 'Genuine tech, delivered');
+  StoreSettings settings = StoreSettings(siteName: 'LakaBuy', tagline: 'Shop Smart. Live Better.');
   bool loaded = false;
 
   Future<void> load() async {

@@ -24,12 +24,12 @@ void main() async {
       ChangeNotifierProvider.value(value: cart),
       ChangeNotifierProvider.value(value: settings),
     ],
-    child: const NovaBuyApp(),
+    child: const LakaBuyApp(),
   ));
 }
 
-class NovaBuyApp extends StatelessWidget {
-  const NovaBuyApp({super.key});
+class LakaBuyApp extends StatelessWidget {
+  const LakaBuyApp({super.key});
 
   @override
   Widget build(BuildContext context) {

@@ -140,7 +140,7 @@ export default function SupportWidget() {
                 <span className="help-ico chat"><Headset size={18} /></span>
                 <div>
                   <strong>Live chat</strong>
-                  <span>Message the NOVABUY team</span>
+                  <span>Message the LakaBuy team</span>
                 </div>
               </button>
               <button type="button" className="help-row" onClick={() => { setView('ticket'); setError(''); }}>

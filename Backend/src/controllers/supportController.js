@@ -146,7 +146,7 @@ export async function createTicket(req, res) {
     body,
   });
   await thread.save();
-  await smsNotify(thread, `NOVABUY ticket ${thread.number} received: ${subject}. We'll update you here and by SMS.`);
+  await smsNotify(thread, `LakaBuy ticket ${thread.number} received: ${subject}. We'll update you here and by SMS.`);
   await thread.populate(POPULATE);
   res.status(201).json({ thread: present(thread) });
 }
@@ -192,7 +192,7 @@ export async function replyThread(req, res) {
     body: req.body?.body,
   });
   if (staffReply && thread.kind === 'ticket') {
-    await smsNotify(thread, `NOVABUY ${thread.number}: ${preview(req.body.body)}. Open the site to reply.`);
+    await smsNotify(thread, `LakaBuy ${thread.number}: ${preview(req.body.body)}. Open the site to reply.`);
   }
   await thread.save();
   await thread.populate(POPULATE);
@@ -278,7 +278,7 @@ export async function adminReply(req, res) {
   }
   await thread.save();
   if (thread.kind === 'ticket') {
-    await smsNotify(thread, `NOVABUY ${thread.number}: ${preview(req.body.body)}. Open the site to reply.`);
+    await smsNotify(thread, `LakaBuy ${thread.number}: ${preview(req.body.body)}. Open the site to reply.`);
   }
   await thread.populate(POPULATE);
   res.json({ thread: present(thread) });
@@ -310,7 +310,7 @@ export async function adminUpdate(req, res) {
       }
       await smsNotify(
         thread,
-        `NOVABUY ${thread.number} was assigned to ${worker.name}. Status: ${STATUS_LABELS[thread.status]}.`
+        `LakaBuy ${thread.number} was assigned to ${worker.name}. Status: ${STATUS_LABELS[thread.status]}.`
       );
     }
   }
@@ -327,7 +327,7 @@ export async function adminUpdate(req, res) {
         at: new Date(),
       });
       thread.status = status;
-      await smsNotify(thread, `NOVABUY ${thread.number} is now ${STATUS_LABELS[status]}.`);
+      await smsNotify(thread, `LakaBuy ${thread.number} is now ${STATUS_LABELS[status]}.`);
     }
   }
 

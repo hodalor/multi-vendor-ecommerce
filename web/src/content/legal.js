@@ -1,7 +1,7 @@
 export const PRIVACY = {
   title: 'Privacy policy',
   paragraphs: [
-    'NOVABUY collects only what we need to run a marketplace for genuine products across Ghana.',
+    'LakaBuy collects only what we need to run a marketplace for genuine products across Ghana.',
     'When you create an account we store your name, phone number or email, password, and the delivery address you give us. When you place an order we store the items, the amount, the payment method, and the delivery details on that order.',
     'Payments by card or mobile money are handled by Paystack. We do not store your full card number. Text messages, including verification codes, are sent through our SMS provider. We use those messages only to run your account and your orders.',
     'We do not sell your personal information. We share it only with sellers, people who deliver your order, the payment provider, and the SMS provider, and only so they can do that job.',
@@ -13,7 +13,7 @@ export const PRIVACY = {
 export const TERMS = {
   title: 'Terms and conditions',
   paragraphs: [
-    'These terms cover shopping with NOVABUY on the website and in the Android app.',
+    'These terms cover shopping with LakaBuy on the website and in the Android app.',
     'You need an account to place an order. You confirm that the name, phone or email, and delivery address you give us are yours, or that you have permission to use them when you check out for another person.',
     'Prices are shown in Ghana cedis. Delivery is available to every town unless we have marked that town as unavailable. Some towns qualify for free delivery once the order reaches the amount shown in the store. Other towns pay the delivery fee shown at checkout.',
     'An order is confirmed when you place it and, for card or mobile money, when payment succeeds. We may cancel an order if payment fails, the item is out of stock, or we cannot deliver to the address. If you already paid, we refund that payment.',

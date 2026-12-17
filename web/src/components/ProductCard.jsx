@@ -15,11 +15,18 @@ export function Rating({ value = 0, count }) {
 }
 
 export default function ProductCard({ product }) {
-  const { add } = useCart();
+  const { add, items, setQuantity, remove } = useCart();
   const variable = product.productType === 'variable';
   const out = product.stock <= 0;
   const low = !out && product.stock <= (product.lowStockThreshold ?? 5);
   const vendor = product.vendor;
+  const line = items.find((i) => i._id === product._id);
+  const qty = line?.quantity || 0;
+
+  const bump = (next) => {
+    if (next <= 0) remove(product._id);
+    else setQuantity(product._id, next);
+  };
 
   return (
     <article className={`pcard ${product.isBoosted ? 'pcard-boosted' : ''}`}>
@@ -57,6 +64,12 @@ export default function ProductCard({ product }) {
             <Link to={`/p/${product.slug}`} className="pcard-add" aria-label={`Choose options for ${product.name}`}>
               <ShoppingBag size={17} />
             </Link>
+          ) : qty > 0 ? (
+            <div className="pcard-qty">
+              <button type="button" onClick={() => bump(qty - 1)} aria-label={`Remove one ${product.name}`}>−</button>
+              <span>{qty}</span>
+              <button type="button" disabled={qty >= product.stock} onClick={() => add(product)} aria-label={`Add one ${product.name}`}>+</button>
+            </div>
           ) : (
             <button
               className="pcard-add"

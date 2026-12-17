@@ -323,7 +323,7 @@ function sanitizeOrderForVendor(order, vendorId) {
         region: o.shippingAddress.region,
         city: o.shippingAddress.city,
         phone: o.maskedPhone || '•••• (use in-app chat)',
-        street: o.hub?.name ? `Drop at hub: ${o.hub.name}` : 'Deliver to nearest NOVABUY hub',
+        street: o.hub?.name ? `Drop at hub: ${o.hub.name}` : 'Deliver to nearest LakaBuy hub',
         landmark: o.hub?.address,
         email: undefined,
       };

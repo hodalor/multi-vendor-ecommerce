@@ -5,17 +5,17 @@ const KEY = 'novabuy_settings';
 
 // Shown on first paint and when the API is unreachable; replaced by the admin-managed values.
 const DEFAULTS = {
-  branding: { siteName: 'NOVABUY', tagline: 'Marketplace deals, delivered fast', logoUrl: '' },
+  branding: { siteName: 'LakaBuy', tagline: 'Shop Smart. Live Better.', logoUrl: '' },
   content: {
     announcements: [],
     hero: {
-      eyebrow: 'Shop NOVABUY',
+      eyebrow: 'Shop LakaBuy',
       title: 'Everything you need.',
       highlight: 'Better prices.',
       subtitle: 'Discover phones, fashion, home and more from verified sellers across Ghana.',
     },
-    heroCarousel: { heightPx: 420, intervalMs: 5000, banners: [] },
-    footer: { about: '', phone: '', email: '', address: '', hours: '' },
+    heroCarousel: { heightPx: 360, intervalMs: 5000, banners: [] },
+    footer: { about: '', phone: '', email: '', address: '', hours: '', whatsapp: '', facebook: '', instagram: '', tiktok: '', x: '' },
     faqs: [],
     pages: [],
   },
@@ -27,7 +27,7 @@ const DEFAULTS = {
     locations: [],
     deliveryZones: [],
   },
-  apps: { maintenanceMode: false },
+  apps: { maintenanceMode: false, androidUrl: '', iosUrl: '' },
   payments: { methods: [{ key: 'cash_on_delivery', label: 'Pay on delivery', description: '' }] },
   marketplace: {
     commissionEnabled: true,
@@ -113,7 +113,7 @@ export function SettingsProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    document.title = `${settings.branding?.siteName || 'NOVABUY'} · ${settings.branding?.tagline || ''}`.trim();
+    document.title = `${settings.branding?.siteName || 'LakaBuy'} · ${settings.branding?.tagline || ''}`.trim();
   }, [settings.branding?.siteName, settings.branding?.tagline]);
 
   const value = useMemo(() => {

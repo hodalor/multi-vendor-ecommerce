@@ -99,7 +99,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 SliverToBoxAdapter(child: _flashDeals()),
               SliverToBoxAdapter(
                 child: SectionHeader('Featured picks',
-                    subtitle: 'Hand-picked by the NOVABUY team', onMore: () => _openList(title: 'Featured picks', featured: true)),
+                    subtitle: 'Hand-picked by the LakaBuy team', onMore: () => _openList(title: 'Featured picks', featured: true)),
               ),
               SliverToBoxAdapter(child: ProductGrid(_featured)),
               SliverToBoxAdapter(
@@ -126,24 +126,13 @@ class _HomeScreenState extends State<HomeScreen> {
             Row(
               children: [
                   SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: ClipOval(
-                    child: logo != null && logo.isNotEmpty
-                        ? NetImage(logo)
-                        : Image.asset('assets/images/logo.png', fit: BoxFit.cover),
-                  ),
+                  height: 42,
+                  child: logo != null && logo.isNotEmpty
+                      ? NetImage(logo, fit: BoxFit.contain)
+                      : Image.asset('assets/images/logo.png', fit: BoxFit.contain),
                 ),
                 const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(settings.siteName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
-                      Text(settings.tagline, style: const TextStyle(fontSize: 12, color: AppColors.text2)),
-                    ],
-                  ),
-                ),
+                const Spacer(),
                 IconButton.filledTonal(
                   onPressed: () {},
                   style: IconButton.styleFrom(backgroundColor: Colors.white, side: const BorderSide(color: AppColors.line)),
@@ -153,11 +142,23 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             if (settings.announcements.isNotEmpty) ...[
               const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  settings.announcements.first['text']!,
-                  style: const TextStyle(fontSize: 12.5, color: AppColors.brandDark, fontWeight: FontWeight.w600),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                decoration: BoxDecoration(color: AppColors.brand, borderRadius: BorderRadius.circular(12)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final a in settings.announcements.take(settings.announcements.length > 1 ? settings.announcements.length - 1 : 1))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(a['text'] ?? '', style: const TextStyle(fontSize: 12.5, color: Colors.white, fontWeight: FontWeight.w600)),
+                      ),
+                    if (settings.announcements.length > 1) ...[
+                      const Divider(color: Color(0x55FFFFFF), height: 14),
+                      Text(settings.announcements.last['text'] ?? '', style: const TextStyle(fontSize: 12.5, color: Color(0xFFFFD19A), fontWeight: FontWeight.w700)),
+                    ],
+                  ],
                 ),
               ),
             ],

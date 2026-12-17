@@ -12,7 +12,6 @@ function SlideLink({ link, className, children }) {
 
 export default function HeroCarousel({ carousel, fallback }) {
   const banners = (carousel?.banners || []).filter((b) => b.image);
-  const height = carousel?.heightPx || 420;
   const interval = carousel?.intervalMs || 5000;
   const [index, setIndex] = useState(0);
 
@@ -28,7 +27,7 @@ export default function HeroCarousel({ carousel, fallback }) {
 
   if (!banners.length) {
     return (
-      <div className="hero" style={{ minHeight: height }}>
+      <div className="hero">
         <div className="hero-glow" />
         <div className="hero-copy">
           <span className="eyebrow">{fallback.eyebrow}</span>
@@ -55,7 +54,7 @@ export default function HeroCarousel({ carousel, fallback }) {
   const current = banners[index];
 
   return (
-    <div className="hero-carousel" style={{ '--hero-h': `${height}px` }}>
+    <div className="hero-carousel">
       {banners.map((b, i) => (
         <SlideLink
           key={b._id || i}

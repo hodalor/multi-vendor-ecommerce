@@ -48,7 +48,7 @@ class Api {
       if (body != null) req.body = jsonEncode(body);
       res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 20)));
     } catch (_) {
-      throw ApiException('Unable to reach NOVABUY. Check your connection and try again.');
+      throw ApiException('Unable to reach LakaBuy. Check your connection and try again.');
     }
 
     final data = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body) as Map<String, dynamic>;

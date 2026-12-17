@@ -130,7 +130,7 @@ export default function Home() {
           <HeroCarousel
             carousel={settings.content.heroCarousel}
             fallback={{
-              eyebrow: <> <Zap size={14} /> {heroCopy.eyebrow || 'Shop NOVABUY'}</>,
+              eyebrow: <> <Zap size={14} /> {heroCopy.eyebrow || 'Shop LakaBuy'}</>,
               title: heroCopy.title || 'Everything you need.',
               highlight: heroCopy.highlight || 'Better prices.',
               subtitle: heroCopy.subtitle,
@@ -162,7 +162,7 @@ export default function Home() {
           </div>
           <div className="hero-deals-list">
             {loading
-              ? Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton deal-skel" />)
+              ? Array.from({ length: 5 }, (_, i) => <div key={i} className="skeleton deal-skel" />)
               : dealItems.map((p) => (
                 <Link key={p._id} to={`/p/${p.slug}`} className="deal-row">
                   <img src={p.images?.[0] || FALLBACK_IMG} alt="" />
@@ -237,7 +237,7 @@ export default function Home() {
           </section>
         )}
 
-        <Section title="Featured picks" subtitle="Hand-picked by the NOVABUY team" link="/shop?featured=true">
+        <Section title="Featured picks" subtitle="Hand-picked by the LakaBuy team" link="/shop?featured=true">
           <Grid products={featured} loading={loading} />
         </Section>
 
@@ -254,7 +254,7 @@ export default function Home() {
         <section className="newsletter">
           <div>
             <h2>Get deals before everyone else</h2>
-            <p>Join NOVABUY for early access to flash sales and new arrivals. No spam, ever.</p>
+            <p>Join LakaBuy for early access to flash sales and new arrivals. No spam, ever.</p>
           </div>
           <form onSubmit={(e) => e.preventDefault()}>
             <input type="email" placeholder="Your email address" required />

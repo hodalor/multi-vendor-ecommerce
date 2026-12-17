@@ -91,7 +91,7 @@ export const notify = {
       }),
       sendHubtelSms({
         to: user?.phone || order.shippingAddress?.phone,
-        message: `NOVABUY: Payment received for ${order.orderNumber}. Track: ${env.webUrl}/orders/${order._id}`,
+        message: `LakaBuy: Payment received for ${order.orderNumber}. Track: ${env.webUrl}/orders/${order._id}`,
       }),
       sendFcm({
         tokens: user?.fcmTokens || [],
@@ -105,7 +105,7 @@ export const notify = {
   async passwordReset(user, resetUrl) {
     return sendResendEmail({
       to: user.email,
-      subject: 'Reset your NOVABUY password',
+      subject: 'Reset your LakaBuy password',
       text: `Reset your password: ${resetUrl}\nThis link expires in 1 hour.`,
       html: `<p>Hi ${user.name},</p><p><a href="${resetUrl}">Reset your password</a></p><p>This link expires in 1 hour. If you did not request this, ignore this email.</p>`,
     });
@@ -114,7 +114,7 @@ export const notify = {
   async emailVerification(user, verifyUrl) {
     return sendResendEmail({
       to: user.email,
-      subject: 'Verify your NOVABUY email',
+      subject: 'Verify your LakaBuy email',
       text: `Verify your email: ${verifyUrl}`,
       html: `<p>Hi ${user.name},</p><p><a href="${verifyUrl}">Verify your email</a></p>`,
     });

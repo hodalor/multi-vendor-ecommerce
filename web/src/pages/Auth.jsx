@@ -10,8 +10,8 @@ function AuthShell({ title, subtitle, children }) {
   return (
     <div className="container auth">
       <div className="auth-art">
-        <img src="/logo.png" alt="NOVABUY" />
-        <h2>Shop smarter with NOVABUY</h2>
+        <img src="/logo.png" alt="LakaBuy" />
+        <h2>Shop smarter with LakaBuy</h2>
         <ul>
           <li><ShieldCheck size={18} /> Genuine products, real warranties</li>
           <li><Truck size={18} /> Track every order to your door</li>
@@ -71,7 +71,7 @@ export function Login() {
         <button className="btn btn-primary btn-lg btn-block" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</button>
       </form>
       <p className="auth-switch">
-        New to NOVABUY? <Link to="/register" state={location.state}>Create an account</Link>
+        New to LakaBuy? <Link to="/register" state={location.state}>Create an account</Link>
       </p>
     </AuthShell>
   );

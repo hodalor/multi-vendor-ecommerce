@@ -290,9 +290,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF1F3),
+          color: AppColors.brand50,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFFFE0E6)),
+          border: Border.all(color: const Color(0xFFD5E3F5)),
         ),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Icon(Icons.check_circle_rounded, color: AppColors.brand, size: 30),

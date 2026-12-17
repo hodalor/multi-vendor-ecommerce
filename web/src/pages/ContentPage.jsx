@@ -81,7 +81,7 @@ export function PolicyPage({ slug: fixedSlug }) {
 export function DeleteAccountPage() {
   const { user, logout } = useAuth();
   const { settings } = useSettings();
-  const site = settings.branding?.siteName || 'NOVABUY';
+  const site = settings.branding?.siteName || 'LakaBuy';
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);

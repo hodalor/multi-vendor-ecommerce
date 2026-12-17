@@ -99,7 +99,7 @@ class _AuthScreenState extends State<AuthScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             children: [
-              Center(child: ClipOval(child: Image.asset('assets/images/logo.png', width: 76, height: 76))),
+              Center(child: Image.asset('assets/images/logo.png', height: 72, fit: BoxFit.contain)),
               const SizedBox(height: 20),
               Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
               const SizedBox(height: 6),
@@ -208,7 +208,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   _error = null;
                 }),
                 child: Text(
-                  _register ? 'Already have an account? Sign in' : 'New to NOVABUY? Create an account',
+                  _register ? 'Already have an account? Sign in' : 'New to LakaBuy? Create an account',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),

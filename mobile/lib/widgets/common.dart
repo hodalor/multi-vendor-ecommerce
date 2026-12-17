@@ -111,6 +111,9 @@ class ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = product;
+    final cart = context.watch<CartState>();
+    final line = cart.items.where((i) => i.id == p.id).firstOrNull;
+    final qty = line?.quantity ?? 0;
     return GestureDetector(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductDetailScreen(slug: p.slug))),
       child: Container(
@@ -186,24 +189,47 @@ class ProductCard extends StatelessWidget {
                             ],
                           ),
                         ),
-                        Material(
-                          color: p.inStock ? AppColors.ink : AppColors.line,
-                          borderRadius: BorderRadius.circular(11),
-                          child: InkWell(
+                        if (qty > 0 && !p.isVariable)
+                          Container(
+                            decoration: BoxDecoration(color: AppColors.brand, borderRadius: BorderRadius.circular(11)),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                InkWell(
+                                  onTap: () => qty <= 1 ? cart.remove(p.id) : cart.setQuantity(p.id, qty - 1),
+                                  child: const SizedBox(width: 28, height: 36, child: Icon(Icons.remove, color: Colors.white, size: 16)),
+                                ),
+                                Text('$qty', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                                InkWell(
+                                  onTap: qty >= p.stock ? null : () => cart.add(p),
+                                  child: const SizedBox(width: 28, height: 36, child: Icon(Icons.add, color: Colors.white, size: 16)),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          Material(
+                            color: p.inStock ? AppColors.brand : AppColors.line,
                             borderRadius: BorderRadius.circular(11),
-                            onTap: p.inStock
-                                ? () {
-                                    context.read<CartState>().add(p);
-                                    showAddedSnack(context, p.name);
-                                  }
-                                : null,
-                            child: const SizedBox(
-                              width: 36,
-                              height: 36,
-                              child: Icon(Icons.add_shopping_cart_rounded, color: Colors.white, size: 18),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(11),
+                              onTap: p.inStock
+                                  ? () {
+                                      if (p.isVariable) {
+                                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductDetailScreen(slug: p.slug)));
+                                        return;
+                                      }
+                                      context.read<CartState>().add(p);
+                                      showAddedSnack(context, p.name);
+                                    }
+                                  : null,
+                              child: const SizedBox(
+                                width: 36,
+                                height: 36,
+                                child: Icon(Icons.add_shopping_cart_rounded, color: Colors.white, size: 18),
+                              ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ],
@@ -224,6 +250,9 @@ class ComboCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = combo;
+    final cart = context.watch<CartState>();
+    final lineId = 'combo:${c.id}';
+    final qty = cart.items.where((i) => i.id == lineId).firstOrNull?.quantity ?? 0;
     final parts = c.items
         .map((i) => (i['product'] is Map ? i['product']['name'] : null) ?? 'Item')
         .whereType<String>()
@@ -287,22 +316,41 @@ class ComboCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Material(
-                        color: AppColors.ink,
-                        borderRadius: BorderRadius.circular(11),
-                        child: InkWell(
+                      if (qty > 0)
+                        Container(
+                          decoration: BoxDecoration(color: AppColors.brand, borderRadius: BorderRadius.circular(11)),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              InkWell(
+                                onTap: () => qty <= 1 ? cart.remove(lineId) : cart.setQuantity(lineId, qty - 1),
+                                child: const SizedBox(width: 28, height: 36, child: Icon(Icons.remove, color: Colors.white, size: 16)),
+                              ),
+                              Text('$qty', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                              InkWell(
+                                onTap: () => cart.addCombo(c),
+                                child: const SizedBox(width: 28, height: 36, child: Icon(Icons.add, color: Colors.white, size: 16)),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        Material(
+                          color: AppColors.brand,
                           borderRadius: BorderRadius.circular(11),
-                          onTap: () {
-                            context.read<CartState>().addCombo(c);
-                            showAddedSnack(context, c.name);
-                          },
-                          child: const SizedBox(
-                            width: 36,
-                            height: 36,
-                            child: Icon(Icons.add_shopping_cart_rounded, color: Colors.white, size: 18),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(11),
+                            onTap: () {
+                              context.read<CartState>().addCombo(c);
+                              showAddedSnack(context, c.name);
+                            },
+                            child: const SizedBox(
+                              width: 36,
+                              height: 36,
+                              child: Icon(Icons.add_shopping_cart_rounded, color: Colors.white, size: 18),
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ],

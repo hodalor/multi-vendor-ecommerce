@@ -256,29 +256,29 @@ async function seed() {
   try {
     await updateSettings({
       branding: {
-        siteName: 'NOVABUY',
-        tagline: 'Marketplace deals, delivered fast',
+        siteName: 'LakaBuy',
+        tagline: 'Shop Smart. Live Better.',
       },
       content: {
         hero: {
-          eyebrow: 'Shop NOVABUY',
+          eyebrow: 'Shop LakaBuy',
           title: 'Everything you need.',
           highlight: 'Better prices.',
           subtitle:
             'Discover phones, fashion, home and more from verified sellers — secure checkout and fast delivery across Ghana.',
         },
         footer: {
-          about: 'NOVABUY is Ghana’s multi-vendor marketplace for everyday essentials and premium tech.',
-          email: 'hello@novabuy.com',
+          about: 'LakaBuy is Ghana’s multi-vendor marketplace for everyday essentials and premium tech.',
+          email: 'hello@lakabuy.com',
         },
       },
     });
-    console.log('Branding set to NOVABUY');
+    console.log('Branding set to LakaBuy');
   } catch (e) {
     console.warn('Settings update skipped:', e.message);
     await Settings.findOneAndUpdate(
       { key: 'global' },
-      { $set: { 'branding.siteName': 'NOVABUY', 'branding.tagline': 'Marketplace deals, delivered fast' } },
+      { $set: { 'branding.siteName': 'LakaBuy', 'branding.tagline': 'Shop Smart. Live Better.' } },
       { upsert: true }
     );
   }

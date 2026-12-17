@@ -32,7 +32,7 @@ const channelSchema = new Schema(
 );
 
 export const DEFAULT_SETTINGS = {
-  branding: { siteName: 'NOVABUY', tagline: 'Marketplace deals, delivered fast', logoUrl: '' },
+  branding: { siteName: 'LakaBuy', tagline: 'Shop Smart. Live Better.', logoUrl: '' },
   content: {
     announcements: [
       { icon: 'truck', text: 'Free delivery on orders above GH₵1,500' },
@@ -40,14 +40,14 @@ export const DEFAULT_SETTINGS = {
       { icon: 'phone', text: 'Call to order: 030 000 0000' },
     ],
     hero: {
-      eyebrow: 'Shop NOVABUY',
+      eyebrow: 'Shop LakaBuy',
       title: 'Everything you need.',
       highlight: 'Better prices.',
       subtitle:
         'Discover phones, fashion, home and more from verified sellers — secure checkout and fast delivery across Ghana.',
     },
     heroCarousel: {
-      heightPx: 420,
+      heightPx: 360,
       intervalMs: 5000,
       banners: [],
     },
@@ -55,7 +55,7 @@ export const DEFAULT_SETTINGS = {
       about:
         'Genuine phones, laptops and electronics at honest prices. Delivered fast across Ghana, backed by real warranties and real people.',
       phone: '030 000 0000',
-      email: 'hello@novabuy.com',
+      email: 'hello@lakabuy.com',
       address: 'Accra, Ghana',
       hours: 'Mon – Sat · 8am – 8pm',
       whatsapp: '',

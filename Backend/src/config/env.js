@@ -35,12 +35,12 @@ export const env = {
   },
   email: {
     resendApiKey: process.env.RESEND_API_KEY || '',
-    from: process.env.EMAIL_FROM || 'NOVABUY <noreply@novabuy.com>',
+    from: process.env.EMAIL_FROM || 'LakaBuy <noreply@lakabuy.com>',
   },
   sms: {
     hubtelClientId: process.env.HUBTEL_CLIENT_ID || '',
     hubtelClientSecret: process.env.HUBTEL_CLIENT_SECRET || '',
-    senderId: process.env.HUBTEL_SENDER_ID || 'NOVABUY',
+    senderId: process.env.HUBTEL_SENDER_ID || 'LakaBuy',
   },
   fcmServerKey: process.env.FCM_SERVER_KEY || '',
 };

@@ -55,14 +55,30 @@ export default function Header() {
     <>
       <div className="topbar">
         <div className="container topbar-inner">
-          {announcements.map((a, i) => {
-            const Icon = ICONS[a.icon] || Truck;
+          <div className="topbar-main">
+            {announcements.slice(0, Math.max(0, announcements.length - 1)).map((a, i) => {
+              const Icon = ICONS[a.icon] || Truck;
+              return (
+                <span key={i}>
+                  <Icon size={14} /> {a.text}
+                </span>
+              );
+            })}
+            {announcements.length === 1 && (() => {
+              const a = announcements[0];
+              const Icon = ICONS[a.icon] || Truck;
+              return <span><Icon size={14} /> {a.text}</span>;
+            })()}
+          </div>
+          {announcements.length > 1 && (() => {
+            const a = announcements[announcements.length - 1];
+            const Icon = ICONS[a.icon] || Phone;
             return (
-              <span key={i} className={i > 0 ? 'hide-sm' : undefined}>
-                <Icon size={14} /> {a.text}
-              </span>
+              <div className="topbar-contact">
+                <span><Icon size={14} /> {a.text}</span>
+              </div>
             );
-          })}
+          })()}
         </div>
       </div>
 
@@ -85,7 +101,7 @@ export default function Header() {
               placeholder="Search phones, laptops, accessories…"
               aria-label="Search products"
             />
-            <button type="submit" className="btn btn-primary btn-sm">Search</button>
+            <button type="submit" className="btn btn-accent btn-sm">Search</button>
           </form>
 
           <nav className="header-actions">
@@ -105,7 +121,7 @@ export default function Header() {
                   {(user.role === 'vendor' || user.vendorProfile?.status === 'approved') && (
                     <Link to="/seller"><Package size={16} /> Seller hub</Link>
                   )}
-                  <Link to="/sell"><Package size={16} /> Sell on NOVABUY</Link>
+                  <Link to="/sell"><Package size={16} /> Sell on LakaBuy</Link>
                   <button onClick={logout}><LogOut size={16} /> Sign out</button>
                 </div>
               </div>

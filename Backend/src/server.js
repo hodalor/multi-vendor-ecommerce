@@ -11,7 +11,7 @@ async function start() {
       console.log('SENTRY_DSN set — wire @sentry/node in production deploy if you want error reporting');
     }
     await connectDB();
-    app.listen(env.port, '0.0.0.0', () => console.log(`NOVABUY API running on http://0.0.0.0:${env.port}`));
+    app.listen(env.port, '0.0.0.0', () => console.log(`LakaBuy API running on http://0.0.0.0:${env.port}`));
 
     const sweep = () =>
       expireUnpaidOrders()
